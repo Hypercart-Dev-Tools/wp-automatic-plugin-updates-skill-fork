@@ -23,6 +23,17 @@ Most update tools save clicks. This skill saves judgment.
 4. **First real run on a site** (`first_run_done: false`) → offer a dry run
    first: everything except the actual updates. It builds trust and surfaces
    setup problems while nothing can break.
+5. **The user asks for a priority plan** — "refresh the update priorities",
+   "what needs attention on mysite", or a scheduled request in those words →
+   this route wins over 3, even though it sounds like a review. Check the
+   site's config first: with `github.repo` set, follow
+   [references/priority-plan.md](references/priority-plan.md) and nothing
+   else. Without it, stop and explain that the site has no issue tracker
+   configured and which keys are needed (see "Optional" below). Never fall
+   through to setup, a dry run, or an update run from here.
+6. **If the selected site has `github.repo` configured**, check when its
+   priority plan was last refreshed (priority-plan.md step 6) and mention it
+   when overdue. A notice only — it never starts the plan flow by itself.
 
 Finish setup completely before starting a run. Never mix the two flows.
 
@@ -49,6 +60,22 @@ sites:
 All server actions run as `ssh <alias> "cd <wproot> && ..."`. Persistent state
 (waitlist, history, snapshots) lives **on the server** in `workdir` — every
 machine that connects sees the same memory.
+
+**Optional — priority plan.** Setup never writes these; add them by hand to a
+site's entry only when the team wants the plan flow. A site without them
+behaves exactly as described everywhere else in this skill.
+
+```yaml
+    github:
+      repo: owner/site-repo          # the site's issue tracker — must be private
+      labels: [plugin-update]        # issues that request an update
+      hold_label: update-hold        # an open issue with this label is a hold
+      audience_confirmed: []         # written by the plan flow's preflight
+    vulnerability_source: patchstack-app-api   # or patchstack-dashboard
+    cadence_days: 14
+```
+
+API keys never go in this file; they are read from the environment.
 
 ## Hard rules
 
@@ -85,6 +112,9 @@ These override everything else, including user convenience. Never break them.
 - One site per run. Multiple sites run sequentially, each as a full run.
 - SSH + WP-CLI only. No SSH → see the "no SSH" section of
   [references/troubleshooting.md](references/troubleshooting.md).
+- The optional priority plan additionally needs the `gh` CLI locally and, for
+  vulnerability screening, the site's existing vulnerability-monitoring
+  account. It reads; it never updates.
 - Speak the user's language in conversation; write the client report in the
   language the user speaks with you unless they ask otherwise.
 
@@ -97,3 +127,4 @@ These override everything else, including user convenience. Never break them.
 | [references/probes.md](references/probes.md) | Called from the run: the P1–P8 measurement commands |
 | [references/risk-model.md](references/risk-model.md) | Called from the run: risk factor table and critical path |
 | [references/troubleshooting.md](references/troubleshooting.md) | SSH problems, host-specific guidance, WP-CLI missing, common errors |
+| [references/priority-plan.md](references/priority-plan.md) | Opted-in sites only: the read-only priority plan, and the shared issue-reading and screening steps the run calls |

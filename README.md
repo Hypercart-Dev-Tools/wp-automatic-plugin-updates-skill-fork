@@ -9,6 +9,10 @@ teaches your agent to update plugins the way a careful senior engineer would:
 **judge every update before touching anything, measure the site before and
 after, roll back when something breaks, and never skip anything silently.**
 
+(One optional feature — the priority plan, below — uses your own GitHub
+repository and your existing vulnerability-monitoring account. It is off
+unless you switch it on for a site.)
+
 ## Why this exists
 
 This skill wasn't designed as a product. It grew out of maintaining real
@@ -67,7 +71,7 @@ Tools that update your plugins save you clicks. This saves you the thinking.
    countable factors. High risk, database migrations, and dead licenses go
    to a waitlist — with reasons.
 3. **Ask** — you get the plan: order, scores, factors, waitlist. Nothing
-   happens until you approve. There is no fully-unattended mode, by design.
+   happens until you approve. No update ever runs unattended, by design.
 4. **Measure** — a frozen set of probes runs twice as a baseline: page
    statuses, PHP error signatures, plugin states, and on WooCommerce shops
    also products, payment gateways, shipping zones, and checkout fields.
@@ -85,6 +89,18 @@ Tools that update your plugins save you clicks. This saves you the thinking.
 Between runs, the site remembers: waitlist, history, and snapshots live on
 your server, so every machine (and every agent) you connect from sees the
 same state.
+
+### Optional: a priority plan every two weeks
+
+For sites where you switch it on, the skill can also keep one issue in the
+site's own private GitHub repository up to date: which installed plugins,
+themes or core carry a critical or known-exploited vulnerability (including
+ones with no update offered), what someone has asked to be updated, and what
+is on hold. Your team's issues are the record of requests and holds; the
+server keeps the record of what was done. The plan only reads — it never
+updates anything — so it is the one part you may schedule. Update runs then
+respect the holds your team has filed. See
+[references/priority-plan.md](references/priority-plan.md).
 
 ## What you need
 
@@ -167,12 +183,20 @@ machine. There is no third-party service in between. Whatever your agent
 reads (plugin lists, changelogs, probe output) is processed by your own
 agent's model provider, under your existing agreement with them.
 
+The optional priority plan is the exception, and only on sites where you
+enable it: it publishes the site's component names, versions and
+vulnerability findings to the private GitHub repository you name, and it
+reads vulnerability data from the monitoring account the site is already
+connected to (through that provider's API with a read-only key, or by reading
+its dashboard in a browser you are signed in to). It refuses to publish to a
+repository that is not private, and asks you to confirm who has access first.
+
 ## What it deliberately does not do
 
 - **Theme updates** — out of scope for now; on the roadmap.
 - **Multisite core updates** — out of scope; treat multisite as unsupported.
-- **Unattended operation** — the plan-approval gate is the product, not a
-  limitation.
+- **Unattended updates** — the plan-approval gate is the product, not a
+  limitation. (The optional priority plan can be scheduled; it only reads.)
 - **Database rollbacks** — by design (see safety model).
 - **Sites without SSH** — not yet. Open an issue naming your host; if enough
   people are stuck on the same one, that shapes what gets built next.
