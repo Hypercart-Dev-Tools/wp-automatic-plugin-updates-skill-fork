@@ -98,8 +98,9 @@ themes or core carry a critical or known-exploited vulnerability (including
 ones with no update offered), what someone has asked to be updated, and what
 is on hold. Your team's issues are the record of requests and holds; the
 server keeps the record of what was done. The plan makes no change to
-WordPress — its only writes are that one issue and its comments — so it is
-the one part you may schedule. Update runs then
+WordPress — it writes that one issue and its comments, and notes in your
+local site config who you approved to read it — so it is the one part you
+may schedule. Update runs then
 respect the holds your team has filed. See
 [references/priority-plan.md](references/priority-plan.md).
 

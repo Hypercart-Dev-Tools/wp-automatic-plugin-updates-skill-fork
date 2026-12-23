@@ -353,20 +353,18 @@ creates one.
 
 Run preflight (b) and (c) again first.
 
-**Find it.** The issue is identified by a marker in its body, not by its
-title — someone may rename it. It also carries the label `update-priorities`
-so it can be listed completely:
+**Find it.** The issue is identified by a marker in its body and by nothing
+else — a title can be renamed and a label removed. List every issue, open
+and closed, and filter:
 
 ```bash
-gh issue list -R <repo> --state all --label update-priorities --limit 1000 --json number,state,title,body
-gh issue list -R <repo> --state all --search '"Update priorities" in:title' --limit 1000 --json number,state,title,body
+gh issue list -R <repo> --state all --limit 5000 --json number,state,title,body
 ```
 
-Union both results (the second catches an issue whose label was removed) and
-keep only those whose body contains `<!-- update-priorities:<site> -->`. If
-either query fails or returns exactly its limit, stop. When creating the
-issue, add the label (`gh label create update-priorities` first if the
-repository does not have it).
+Keep only those whose body contains `<!-- update-priorities:<site> -->`. If
+the query fails or returns exactly its limit, stop — an incomplete list
+cannot prove there is no duplicate. Every `gh` command in this flow names the
+repository with `-R <repo>`; never rely on the current folder's repository.
 
 - None → create it.
 - Exactly one → edit it in place (reopen if closed).
@@ -530,13 +528,18 @@ confirm. Nothing is created, edited or commented.
 → found, because the hold query runs on its own with `--limit 1000`;
 `example-cache` is Held and named.
 
-**13. A blocked group changes the core score.** Core 6.9 → 7.1 scores 5
-while `example-shop-addon`'s pending update declares compatibility with 7.1.
+**13. A blocked group changes the core score.** `example-shop-addon` is
+active and on the critical path; its installed version declares "tested up
+to 6.9", its pending update declares 7.1. Core 6.9 → 7.1 scores 5 while that
+pending update is part of the run (the plugin counts with its new
+declaration).
 `example-shop-addon` is in a linked group with `example-shop-base`, which is
 on `waitlist.json` (no hold involved).
 → the group is excluded in 1.5; in 1.5b core is re-scored with
-`example-shop-addon` at its *installed* declaration (behind 7.1), which adds
-the compatibility factor: 7 > `maxrisk` 6, so core is waitlisted this run.
+`example-shop-addon` at its *installed* declaration — an active
+critical-path plugin declaring 6.9 or lower for a 7.1 target, the core
+table's compatibility factor (risk-model.md) — which adds 2: 7 > `maxrisk` 6,
+so core is waitlisted this run.
 The same happens when the group is excluded by a hold.
 
 ---
