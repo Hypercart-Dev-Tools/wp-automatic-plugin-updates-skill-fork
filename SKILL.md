@@ -33,7 +33,7 @@ Most update tools save clicks. This skill saves judgment.
    through to setup, a dry run, or an update run from here.
 6. **If the selected site has `github.repo` configured**, check when its
    priority plan was last refreshed (priority-plan.md step 6) and mention it
-   when overdue. A notice only — it never starts the plan flow by itself.
+   when overdue (days since the last refresh ≥ `cadence_days`). A notice only — it never starts the plan flow by itself.
 
 Finish setup completely before starting a run. Never mix the two flows.
 
@@ -70,7 +70,7 @@ behaves exactly as described everywhere else in this skill.
       repo: owner/site-repo          # the site's issue tracker — must be private
       labels: [plugin-update]        # issues that request an update
       hold_label: update-hold        # an open issue with this label is a hold
-      audience_confirmed: []         # written by the plan flow's preflight
+      # audience_confirmed: written by the plan flow's preflight, never by hand
     vulnerability_source: patchstack-app-api   # or patchstack-dashboard
     cadence_days: 14
 ```

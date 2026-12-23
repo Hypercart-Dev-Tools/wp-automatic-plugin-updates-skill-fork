@@ -386,12 +386,13 @@ with its own. Every score is presented as its list of counted factors.
 - WordPress core is always the **last** unit: plugins that ship
   "compatibility with X" land before X itself, and everything you measured
   around the plugin units stays measured under the core you started with.
-- **If the site has `github.repo` configured**, urgency is a tie-breaker
-  *inside* the rules above, never over them. Full precedence: core last →
-  linked groups stay whole → "compatibility with X" before X → then, among
-  the units still free to move, a unit whose update fixes a critical or
-  known-exploited advisory first → then units requested in a site issue →
-  then low risk before high. Urgency lifts no risk exclusion and no hard
+- **If the site has `github.repo` configured**, urgency replaces "low risk
+  first" as the first sort among units that are free to move, and replaces
+  nothing else. Full precedence: core last → linked groups stay whole →
+  "compatibility with X" before X → then, among the remaining units, one
+  whose update fixes a critical or known-exploited advisory first → then
+  units requested in a site issue → and only then low risk before high. So a
+  higher-risk critical fix goes ahead of a lower-risk routine update. Urgency lifts no risk exclusion and no hard
   rule; a critical advisory on a unit you may not update is a human
   trade-off (risk-model.md), shown in the plan.
 
@@ -427,10 +428,11 @@ never units, whatever a request or an advisory says.
 
 ### 1.5b Re-check core after holds (opted-in sites only)
 
-**If the site has `github.repo` configured** and holds removed any plugin
-unit: re-evaluate the core unit against the plugin versions that will
+**If the site has `github.repo` configured** and 1.5 removed any plugin
+unit from this run — by a hold, or by the group rule pulling a member out
+because its partner is held or waitlisted: re-evaluate the core unit against the plugin versions that will
 actually be installed in this run (1.2b: held plugins now count with their
-*installed* compatibility declaration, like waitlisted ones). A held
+*installed* compatibility declaration, like waitlisted ones). A removed
 compatibility update can raise the core score past `maxrisk`; if it does,
 core is waitlisted like any other unit. Sites without `github.repo` skip
 this step.

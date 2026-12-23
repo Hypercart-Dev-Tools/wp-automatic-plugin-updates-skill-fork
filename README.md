@@ -97,8 +97,9 @@ site's own private GitHub repository up to date: which installed plugins,
 themes or core carry a critical or known-exploited vulnerability (including
 ones with no update offered), what someone has asked to be updated, and what
 is on hold. Your team's issues are the record of requests and holds; the
-server keeps the record of what was done. The plan only reads — it never
-updates anything — so it is the one part you may schedule. Update runs then
+server keeps the record of what was done. The plan makes no change to
+WordPress — its only writes are that one issue and its comments — so it is
+the one part you may schedule. Update runs then
 respect the holds your team has filed. See
 [references/priority-plan.md](references/priority-plan.md).
 
@@ -187,7 +188,8 @@ The optional priority plan is the exception, and only on sites where you
 enable it: it publishes the site's component names, versions and
 vulnerability findings to the private GitHub repository you name, and it
 reads vulnerability data from the monitoring account the site is already
-connected to (through that provider's API with a read-only key, or by reading
+connected to (through that provider's API with a read-only key — the lookup
+sends the site's hostname and the provider's ID for the site — or by reading
 its dashboard in a browser you are signed in to). It refuses to publish to a
 repository that is not private, and asks you to confirm who has access first.
 
@@ -196,7 +198,8 @@ repository that is not private, and asks you to confirm who has access first.
 - **Theme updates** — out of scope for now; on the roadmap.
 - **Multisite core updates** — out of scope; treat multisite as unsupported.
 - **Unattended updates** — the plan-approval gate is the product, not a
-  limitation. (The optional priority plan can be scheduled; it only reads.)
+  limitation. (The optional priority plan can be scheduled; it changes
+  nothing in WordPress.)
 - **Database rollbacks** — by design (see safety model).
 - **Sites without SSH** — not yet. Open an issue naming your host; if enough
   people are stuck on the same one, that shapes what gets built next.

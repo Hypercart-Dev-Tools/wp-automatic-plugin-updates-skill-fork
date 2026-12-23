@@ -87,12 +87,20 @@ critical vulnerabilities; published more widely it is a targeting list.
 **c. The audience is the one the user approved.**
 
 ```bash
-gh api "repos/<repo>/collaborators?affiliation=all&per_page=100" --paginate -q '.[].login' | sort
+logins=$(gh api "repos/<repo>/collaborators?affiliation=all&per_page=100" --paginate -q '.[].login') \
+  || { echo "AUDIENCE UNREADABLE"; exit 1; }
+[ -n "$logins" ] || { echo "AUDIENCE UNREADABLE (empty)"; exit 1; }
+printf '%s\n' "$logins" | sort
 ```
+
+Check the request's own exit status as above — a pipe straight into `sort`
+hides a failed or half-finished request behind `sort`'s success. An empty
+list is never a valid audience (the repository always has at least one
+person with access); treat it as unreadable.
 
 Compare the result with `github.audience_confirmed`:
 
-- **No stored list** → show the user every login, explain that these people
+- **No stored list, or an empty one** → show the user every login, explain that these people
   will be able to read the site's vulnerability data and that the
   vulnerability provider's terms may restrict sharing it outside the account
   holder's own staff, and ask for explicit confirmation. On yes, store the
@@ -112,9 +120,20 @@ the issue, editing it, and commenting on it.
 ```bash
 ssh <alias> "cd <wproot> && wp plugin list --skip-update-check --fields=name,status,version,update_version --format=json 2>/dev/null"
 ssh <alias> "cd <wproot> && wp theme list --skip-update-check --fields=name,status,version,update_version --format=json 2>/dev/null"
-ssh <alias> "cd <wproot> && wp core version && wp eval 'echo wp_json_encode( get_site_transient( \"update_core\" )->updates[0]->current ?? null );' 2>/dev/null"
 ssh <alias> "cat <workdir>/waitlist.json 2>/dev/null"
+ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
+<?php
+// cached core offer, read only — no check is triggered
+$installed = get_bloginfo( 'version' );
+$u = get_site_transient( 'update_core' )->updates[0] ?? null;
+$offer = ( $u && 'upgrade' === ( $u->response ?? '' ) && version_compare( $u->current ?? '0', $installed, '>' ) )
+    ? $u->current : 'none cached';
+echo "core installed={$installed} offered={$offer}\n";
+PHP
 ```
+
+Only an `upgrade` response with a newer version is a core offer. Anything
+else is "no cached offer" — not "up to date"; the plan did not check.
 
 - Plugins with status `active` or `inactive`, all installed themes, and core
   are the inventory. Must-use plugins and drop-ins are listed in a separate
@@ -196,8 +215,14 @@ Both sources produce the same row per advisory:
 | lookup failed | authentication, network or server error |
 | checked | a complete, validated lookup — only this state allows "no advisory" to be read as clean |
 
-A failed or partial lookup is never reported as clean. Positive findings are
-always kept, whatever the coverage of the rest.
+Screening is several retrievals (critical severity, known exploited). A
+component's coverage is the **worst** state any of them left it in: it is
+`checked` only when every retrieval completed, each has been validated on
+this account, and the source's version for the component matches step 1. A
+component whose source version is out of date is `unknown`, even when no
+advisory came back for it. Positive findings are always kept, whatever the
+coverage of the rest, and a failed or partial lookup is never reported as
+clean.
 
 **What counts.** Keep an advisory when its severity is **Critical** (displayed
 label, or a displayed score ≥ 9.0) or it is **known exploited**. Report the
@@ -215,18 +240,26 @@ only these three read-only operations — nothing else, in particular not the
 resync operation:
 
 ```bash
+# every call: append the HTTP status on its own last line, then split it off
+call() { curl -sS -w '\n%{http_code}' -H "UserToken: $PATCHSTACK_APP_KEY" -H "Content-Type: application/json" "$@"; }
+# resp=$(call ...); code=${resp##*$'\n'}; body=${resp%$'\n'*}
+
 # 1. find the site's numeric id — the returned url must equal the site's url exactly
-curl -sS -X POST "https://api.patchstack.com/monitor/sites/list/basic" \
-  -H "UserToken: $PATCHSTACK_APP_KEY" -H "Content-Type: application/json" -d '{"search":"<host>"}'
+call -X POST "https://api.patchstack.com/monitor/sites/list/basic" -d '{"search":"<host>"}'
 
 # 2. the source's view of installed software (slug, type, version, active flag, last update)
-curl -sS "https://api.patchstack.com/monitor/site/plugin/plugins/<site-id>" -H "UserToken: $PATCHSTACK_APP_KEY"
+call "https://api.patchstack.com/monitor/site/plugin/plugins/<site-id>"
 
 # 3. advisories for the site — repeat per page, and once per retrieval below
-curl -sS -X POST "https://api.patchstack.com/monitor/dashboard/vulnerabilities/<site-id>" \
-  -H "UserToken: $PATCHSTACK_APP_KEY" -H "Content-Type: application/json" \
+call -X POST "https://api.patchstack.com/monitor/dashboard/vulnerabilities/<site-id>" \
   -d '{"cms_id":1,"isExploited":false,"isFixed":false,"isMitigated":false,"order":0,"page":1,"perPage":100,"search":"","selectedPriority":[],"selectedSeverity":["Critical"]}'
 ```
+
+`curl` exits 0 on an HTTP error, so the status line is the only way to tell
+a refusal from an answer. A response counts only when the status is `200`
+**and** the body is JSON of the expected shape (a list of sites, a list of
+software, a list of advisories). Anything else is not a result — do not
+paginate on it and do not read it as "no advisories".
 
 - **Site match.** Zero or several sites matching the URL → stop screening
   (`lookup failed`), do not pick one.
@@ -251,8 +284,9 @@ false, and whether advisories on inactive plugins are returned, is not
 documented. Until checked once, coverage for those retrievals is `unknown`.
 To validate: compare the count from each retrieval with what the user sees in
 the provider's own dashboard for the same site, and note in the site's entry
-that it matched (`# screening validated <date>`). These three calls are a
-first investigation, not proof of completeness.
+that it matched, per retrieval (`# screening validated: critical <date>,
+exploited <date>`). These three calls are a first investigation, not proof of
+completeness.
 
 ### 3b. Source: `patchstack-dashboard`
 
@@ -282,11 +316,14 @@ plan never contains a risk score.
 
 | Tier | When |
 |---|---|
-| **P0** | Critical or known-exploited advisory, **and** affirmative evidence that the offered version fixes it: the offered version is ≥ `fixed in` and on the branch the advisory describes. |
-| **P0-blocked** | Critical or known-exploited advisory and any of: no update offered · offered version below `fixed in` · branch unclear ("fix not confirmed for this branch") · component is inactive · component is a theme · on `waitlist.json` · open hold (name the issue) · member of a linked group that is held or waitlisted · stopped by a hard rule. A human decides: mitigate, deactivate, remove, replace, or lift the hold. |
-| **P1** | Requested in a site issue, no critical advisory. |
+| **P0** | A qualifying advisory, **and** affirmative evidence that the offered version fixes it: `fixed in` is known, the offered version is ≥ `fixed in`, and it is on the branch the advisory describes — **and** no blocker below applies. |
+| **P0-blocked** | A qualifying advisory in every other case: no update offered · `fixed in` empty or not shown, even when an update is offered ("no fix confirmed") · offered version below `fixed in` · branch unclear ("fix not confirmed for this branch") · component is inactive · component is a theme · on `waitlist.json` · open hold (name the issue) · member of a linked group that is held or waitlisted · stopped by a hard rule. A human decides: mitigate, deactivate, remove, replace, or lift the hold. |
+| **P1** | Requested in a site issue, no qualifying advisory. |
 | **Routine** | An update is offered, nothing else applies. |
-| **Held** | Open hold, no critical advisory. |
+| **Held** | Open hold, no qualifying advisory. |
+
+A *qualifying advisory* is one kept by step 3: critical severity **or** known
+exploited. P0 and P0-blocked take precedence over P1 and Held for both.
 
 Rules that override the table:
 
@@ -316,13 +353,20 @@ creates one.
 
 Run preflight (b) and (c) again first.
 
-**Find it.** Title is fixed, body carries a marker:
+**Find it.** The issue is identified by a marker in its body, not by its
+title — someone may rename it. It also carries the label `update-priorities`
+so it can be listed completely:
 
 ```bash
-gh issue list -R <repo> --state all --search 'in:title "Update priorities — <site>"' --limit 100 --json number,state,body
+gh issue list -R <repo> --state all --label update-priorities --limit 1000 --json number,state,title,body
+gh issue list -R <repo> --state all --search '"Update priorities" in:title' --limit 1000 --json number,state,title,body
 ```
 
-Keep only results whose body contains `<!-- update-priorities:<site> -->`.
+Union both results (the second catches an issue whose label was removed) and
+keep only those whose body contains `<!-- update-priorities:<site> -->`. If
+either query fails or returns exactly its limit, stop. When creating the
+issue, add the label (`gh label create update-priorities` first if the
+repository does not have it).
 
 - None → create it.
 - Exactly one → edit it in place (reopen if closed).
@@ -350,6 +394,10 @@ Offered versions are provisional and are re-checked before any update.
 
 ## Unmapped site issues
 - …
+
+## Screening gaps
+- all components: known-exploited status — lookup failed       ← name the retrieval when it is site-wide
+- example-cache (plugin): source out of date (shows 1.2.0, installed 1.3.0)
 
 Also installed, not ranked: must-use and drop-in components (N).
 Checked and clear: N components. Screening coverage unknown: N components.
@@ -383,8 +431,12 @@ gh issue view <number> -R <repo> --json comments -q '.comments[].body' | grep -o
 |---|---|
 | No priority issue, or no refresh comment | overdue |
 | 13 days since the last refresh (`cadence_days: 14`) | not due |
-| 14 days | due |
-| A cycle was missed (28+ days) | overdue — say how many days |
+| 14 days | overdue (due today) |
+| 15–27 days | overdue — say how many days |
+| A cycle was missed (28+ days) | overdue — say how many days and that a cycle was skipped |
+
+The rule is one comparison: overdue when days since the last refresh ≥
+`cadence_days`.
 
 SKILL.md routing mentions an overdue plan when an opted-in site is selected.
 That is a notice. It never starts this flow by itself.
@@ -415,13 +467,23 @@ advisory Critical 9.3, `fixed in` empty.
 → `P0-blocked · old-slider · 3.0.2 → — · Critical 9.3 · no fix · blocker: no fixed version available`
 
 **3. Critical, offered version does not fix it.** `example-seo` 5.2.0, offered
-5.2.1; advisory fixed in 5.3.0.
+5.2.1; advisory Critical 9.0, fixed in 5.3.0.
 → `P0-blocked · example-seo · 5.2.0 → 5.2.1 · Critical 9.0 · fixed in 5.3.0 · blocker: offered version is below the fix`
 
-**4. Critical on a held component.** `example-pay` has open issue #57 labelled
-`update-hold` with `plugin: example-pay`; advisory Known exploited, score not
-shown, fixed in 4.4.1, offered 4.4.1.
-→ `P0-blocked · example-pay · 4.3.9 → 4.4.1 · Known exploited · fixed in 4.4.1 · blocker: held by #57 · site issues #57` — **not** Held.
+**4. Critical on a held component.** `example-pay` 4.3.9 has open issue #57
+labelled `update-hold` with `plugin: example-pay`; advisory Critical 9.4,
+also known exploited, fixed in 4.4.1, offered 4.4.1.
+→ `P0-blocked · example-pay · 4.3.9 → 4.4.1 · Critical 9.4 · Known exploited · fixed in 4.4.1 · blocker: held by #57 · site issues #57` — **not** Held.
+
+**4b. Known exploited only, on a requested component.** `example-chat`,
+advisory known exploited, severity High 7.5, fixed in 2.0.1, offered 2.0.1;
+issue #58 requests it.
+→ `P0` (known exploited qualifies on its own), site issues #58 — **not** P1.
+
+**4c. Update offered, no fix recorded.** `example-map` 1.1.0, offered 1.1.1;
+advisory Critical 9.2, `fixed in` empty.
+→ `P0-blocked · blocker: no fix confirmed` — an offered update is not
+evidence of a fix.
 
 **5. Critical on an inactive plugin, and on a theme.** `example-gallery`
 inactive, Critical 9.1; theme `example-theme`, Critical 9.6, update offered.
@@ -435,10 +497,11 @@ inactive, Critical 9.1; theme `example-theme`, Critical 9.6, update offered.
 reconcile row. It stays blocked.
 
 **7. One lookup fails.** Advisory retrieval for critical severity succeeds;
-the known-exploited retrieval returns `403`.
+the known-exploited retrieval returns status `403`.
 → findings from the first retrieval are kept; every component's coverage is
-`lookup failed` for exploitation status; banner "Vulnerability screening
-unavailable for N components"; the issue is still published.
+`lookup failed` (the worst of its retrievals); banner "Vulnerability
+screening unavailable for N components"; "Screening gaps" names the failed
+retrieval as site-wide; the issue is still published.
 
 **8. Labelled issue with no component line.** Issue #63 labelled
 `update-hold`, body "please don't touch the booking plugin".
@@ -453,8 +516,9 @@ group as excluded and writes no waitlist entry for it.
 **10. Partial coverage.** Screening validated for critical severity, never
 validated for known-exploited on this account; the known-exploited retrieval
 returns an empty list.
-→ critical findings shown; footer "Screening coverage unknown: N components";
-nothing is reported as clear on exploitation status.
+→ critical findings shown; every component's coverage is `unknown`; footer
+"Screening coverage unknown: N components"; "Screening gaps" names the
+unvalidated retrieval; nothing is counted as "checked and clear".
 
 **11. Audience changed.** Stored `[alice, bob]`; current list
 `[alice, bob, client-carol]`.
@@ -465,6 +529,15 @@ confirm. Nothing is created, edited or commented.
 `example-cache` is the 31st result and has no request label.
 → found, because the hold query runs on its own with `--limit 1000`;
 `example-cache` is Held and named.
+
+**13. A blocked group changes the core score.** Core 6.9 → 7.1 scores 5
+while `example-shop-addon`'s pending update declares compatibility with 7.1.
+`example-shop-addon` is in a linked group with `example-shop-base`, which is
+on `waitlist.json` (no hold involved).
+→ the group is excluded in 1.5; in 1.5b core is re-scored with
+`example-shop-addon` at its *installed* declaration (behind 7.1), which adds
+the compatibility factor: 7 > `maxrisk` 6, so core is waitlisted this run.
+The same happens when the group is excluded by a hold.
 
 ---
 
