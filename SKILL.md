@@ -23,14 +23,17 @@ Most update tools save clicks. This skill saves judgment.
 4. **First real run on a site** (`first_run_done: false`) → offer a dry run
    first: everything except the actual updates. It builds trust and surfaces
    setup problems while nothing can break.
-5. **The user asks for a priority plan** — "refresh the update priorities",
-   "what needs attention on mysite", or a scheduled request in those words →
-   this route wins over 3, even though it sounds like a review. Check the
-   site's config first: with `github.repo` set, follow
+5. **The user asks for a priority plan by name** — "refresh the update
+   priorities", "priority plan for mysite", or a scheduled request in those
+   words → this route wins over 3, even though it sounds like a review. Check
+   the site's config first: with `github.repo` set, follow
    [references/priority-plan.md](references/priority-plan.md) and nothing
    else. Without it, stop and explain that the site has no issue tracker
    configured and which keys are needed (see "Optional" below). Never fall
    through to setup, a dry run, or an update run from here.
+   A general question that does not name the plan ("what needs attention on
+   mysite") takes this route only when the site has `github.repo` set; on any
+   other site it is route 3, as before.
 6. **If the selected site has `github.repo` configured**, check when its
    priority plan was last refreshed (priority-plan.md step 6) and mention it
    when overdue (days since the last refresh ≥ `cadence_days`). A notice only — it never starts the plan flow by itself.

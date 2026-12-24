@@ -89,8 +89,8 @@ critical vulnerabilities; published more widely it is a targeting list.
 ```bash
 logins=$(gh api "repos/<repo>/collaborators?affiliation=all&per_page=100" --paginate -q '.[].login') \
   || { echo "AUDIENCE UNREADABLE"; exit 1; }
-[ -n "$logins" ] || { echo "AUDIENCE UNREADABLE (empty)"; exit 1; }
-printf '%s\n' "$logins" | sort
+printf '%s' "$logins" | grep -q '[^[:space:]]' || { echo "AUDIENCE UNREADABLE (empty)"; exit 1; }
+printf '%s\n' "$logins" | LC_ALL=C sort -u
 ```
 
 Check the request's own exit status as above — a pipe straight into `sort`
@@ -240,6 +240,7 @@ only these three read-only operations — nothing else, in particular not the
 resync operation:
 
 ```bash
+[ -n "${PATCHSTACK_APP_KEY:-}" ] || { echo "NO KEY: screening not checked"; exit 1; }
 # every call: append the HTTP status on its own last line, then split it off
 call() { curl -sS -w '\n%{http_code}' -H "UserToken: $PATCHSTACK_APP_KEY" -H "Content-Type: application/json" "$@"; }
 # resp=$(call ...); code=${resp##*$'\n'}; body=${resp%$'\n'*}
@@ -363,8 +364,10 @@ gh issue list -R <repo> --state all --limit 5000 --json number,state,title,body
 
 Keep only those whose body contains `<!-- update-priorities:<site> -->`. If
 the query fails or returns exactly its limit, stop — an incomplete list
-cannot prove there is no duplicate. Every `gh` command in this flow names the
-repository with `-R <repo>`; never rely on the current folder's repository.
+cannot prove there is no duplicate. Every `gh` command in this flow that
+reads or writes a repository names it — `-R <repo>` on `gh issue` and
+`gh label`, the repo as the argument of `gh repo view`, and in the path of
+`gh api`; never rely on the current folder's repository.
 
 - None → create it.
 - Exactly one → edit it in place (reopen if closed).
@@ -419,14 +422,23 @@ Refreshed <YYYY-MM-DD>: N critical, N requested, N held.
 
 ## 6. Cadence
 
-The date in the newest `Refreshed <date>` comment is the clock.
+The date in the newest `Refreshed <date>:` comment is the clock. `<number>`
+is the site's priority issue, found by its marker exactly as in step 5.
 
 ```bash
-gh issue view <number> -R <repo> --json comments -q '.comments[].body' | grep -oE '^Refreshed [0-9]{4}-[0-9]{2}-[0-9]{2}' | tail -1
+last=$(gh issue view <number> -R <repo> --json comments \
+  -q '[.comments[].body | capture("^Refreshed (?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}):").d] | last // ""') \
+  || { echo "CADENCE UNREADABLE"; exit 1; }
+echo "${last:-none}"
 ```
+
+Only a comment that *starts* with `Refreshed <date>:` counts; the same words
+further down a comment do not move the clock. A failed lookup is not
+"overdue" — it is unknown.
 
 | Situation | Result |
 |---|---|
+| GitHub cannot be read, or two issues carry the marker | not known — say the cadence could not be checked, and why |
 | No priority issue, or no refresh comment | overdue |
 | 13 days since the last refresh (`cadence_days: 14`) | not due |
 | 14 days | overdue (due today) |
