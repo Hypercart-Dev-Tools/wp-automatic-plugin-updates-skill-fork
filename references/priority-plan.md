@@ -35,6 +35,7 @@ Optional keys under the site's entry in `~/.wp-plugin-updates/sites.yaml`
 | `github.hold_label` | Label that marks a hold. Default `update-hold`. |
 | `github.audience_confirmed` | Sorted list of GitHub logins the user has confirmed may see vulnerability data. Written by the preflight below, never by hand. |
 | `vulnerability_source` | `patchstack-app-api`, `patchstack-dashboard`, or absent (no screening). |
+| `host_updater` | `wpengine-spm`, or absent. The host's own plugin updater, read from its portal in a signed-in browser (step 3c). Not a vulnerability source. |
 | `cadence_days` | Days between refreshes. Default `14`. |
 
 Secrets never go in the file. The App API key is read from the environment
@@ -54,6 +55,8 @@ The plan flow reads. It does not prepare an update run.
 - No plugin, theme or core state change of any kind.
 - No state-changing call to the vulnerability source: no resync, no toggles,
   no dismissing. With the App API, call only the three operations named below.
+- No state-changing click in the host updater's portal: no pause, resume,
+  exclude, schedule change, run or rollback.
 - No credential entry. Never type, store, or ask for a password or a
   two-factor code.
 
@@ -309,6 +312,65 @@ to the provider; this skill never installs anything to make it so.
 
 ---
 
+## 3c. Host updater: `host_updater: wpengine-spm`
+
+Its own step, not part of screening: it runs whether or not
+`vulnerability_source` is set. Also **shared** with the update run. Skip
+when `host_updater` is absent.
+
+WP Engine's Smart Plugin Manager updates plugins (and themes, when that is
+switched on) by itself, on its own schedule. **It is not a vulnerability
+source.** It shows no advisories, no severity and no exploit status, so it
+never changes a component's screening coverage and never produces a P0 row.
+With `host_updater` set and no `vulnerability_source`, screening is still
+"not configured". What it adds is the second updater's own record: what it
+manages, what it did last, and when it runs next.
+
+Read it from the hosting portal, under the same browser rules as 3b:
+
+- Use a browser session the user has **already signed in**. No browser
+  available, signed out, or any challenge → stop reading, record
+  `host updater: not read`, carry on with the rest of the plan.
+- **Read only.** Opening the latest update report and the update history is
+  navigation. Never click anything that changes state: pause or resume,
+  include or exclude, schedule, run now, rollback, licence activation,
+  notification settings. Do not download the export; read the page.
+- **Confirm the environment first.** The portal lists every environment on
+  the account. The environment's domain must equal the site's `url`. No
+  certain match → `not read`. Never read a neighbouring environment's data
+  into this site's plan.
+
+Extract:
+
+| Field | Notes |
+|---|---|
+| state | active · paused · no licence on this environment · `not shown` |
+| next scheduled run | as displayed, with its time zone when shown |
+| last run | date and overall result |
+| managed or excluded, per component | joined to the step 1 inventory; the portal shows display names, so an ambiguous join is `unknown`, never a guess |
+| last report, per component | updated (to which version) · failed · rolled back. The report covers the latest round only; it is not a history |
+
+How the plan uses it:
+
+- One line under the review dates: state, next run, and the last run's
+  counts.
+- A component that failed or was rolled back in the last round gets that
+  fact and its date in the Blocker column. Its tier does not change: this is
+  evidence for whoever approves the update, not an urgency.
+- A managed component is marked as managed by the host.
+- **Reconcile rows**, added to those in step 4: an open hold, or a waitlist
+  entry, on a component the host updater manages while it is active (neither
+  record stops the host from updating it) · a version in the host's report
+  that differs from the installed version in step 1.
+
+The page layout has not been validated against every account. On first use,
+show the user what was read and have them compare it with the portal before
+it is relied on, then record the date as a comment in the site's entry
+(`# host updater read validated: <date>`). Until then, mark the line in the
+plan "not yet confirmed". This route breaks when the page layout changes.
+
+---
+
 ## 4. Urgency tiers
 
 Urgency says *how soon a human should look*. It is not the risk score, which
@@ -381,6 +443,7 @@ reads or writes a repository names it — `-R <repo>` on `gh issue` and
 
 Reviewed <YYYY-MM-DD>. Next review due <YYYY-MM-DD>.
 Offered versions are provisional and are re-checked before any update.
+Host updates: active, next run <when>. Last run <YYYY-MM-DD>: N updated, N failed, N rolled back.   ← only with `host_updater`
 
 > Vulnerability screening unavailable for N components.        ← only when true
 > N hold issues could not be matched to a component.           ← only when true

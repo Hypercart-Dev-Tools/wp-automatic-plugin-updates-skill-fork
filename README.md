@@ -154,6 +154,16 @@ second, separate setting. For a site that has opted in, this fork adds:
   together, and a held or waitlisted update stays out. Every update still
   needs your approval. Themes are screened and reported, not updated.
   Without a source, the plan says screening is not configured.
+- **The host's own updater, if you name one.** For a site on WP Engine with
+  Smart Plugin Manager, the agent can read its page in a browser you are
+  signed in to: whether it is active or paused, when it runs next, which
+  plugins it manages, and what failed or was rolled back in its last round.
+  The plan shows this, and flags a hold or waitlist entry on a plugin the
+  host would update anyway. An update run still stops while the host's
+  updater is active, until you pause it yourself. It carries no
+  vulnerability data, so it does not replace screening, and the agent never
+  changes anything in the portal. The page reading has not yet been checked
+  against a live account.
 - **Careful publishing.** The plan is only written to a repository that is
   private and whose list of people with access you have confirmed. If either
   cannot be checked, nothing is published.
