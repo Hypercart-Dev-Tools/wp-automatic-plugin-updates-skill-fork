@@ -10,8 +10,9 @@ teaches your agent to update plugins the way a careful senior engineer would:
 after, roll back when something breaks, and never skip anything silently.**
 
 (One optional feature — the priority plan, below — uses your own GitHub
-repository and your existing vulnerability-monitoring account. It is off
-unless you switch it on for a site.)
+repository and, if you also set that up, your existing
+vulnerability-monitoring account. It is off unless you switch it on for a
+site.)
 
 > **This is a fork.** The skill was created by [EpicWP](https://github.com/epicwp)
 > (Robbert Vermeulen);
@@ -20,8 +21,8 @@ unless you switch it on for a site.)
 > This fork is maintained by
 > [Hypercart Dev Tools](https://github.com/Hypercart-Dev-Tools) and adds the
 > optional priority plan — see [What this fork adds](#what-this-fork-adds).
-> Everything else, including the account of how the skill came about below,
-> is the original author's work and words.
+> The update procedure itself, and the account in "Why this exists" of how it
+> came about and where it has run, are the original author's.
 
 ## Why this exists
 
@@ -81,7 +82,7 @@ Tools that update your plugins save you clicks. This saves you the thinking.
    countable factors. High risk, database migrations, and dead licenses go
    to a waitlist — with reasons.
 3. **Ask** — you get the plan: order, scores, factors, waitlist. Nothing
-   happens until you approve. No update ever runs unattended, by design.
+   is updated until you approve. No update ever runs unattended, by design.
 4. **Measure** — a frozen set of probes runs twice as a baseline: page
    statuses, PHP error signatures, plugin states, and on WooCommerce shops
    also products, payment gateways, shipping zones, and checkout fields.
@@ -90,7 +91,8 @@ Tools that update your plugins save you clicks. This saves you the thinking.
    Hard failure → automatic file rollback, re-verified against the baseline.
    WordPress core, when a release is offered, is the last unit of the run
    under the same discipline: snapshot of the core files, pinned download
-   from wordpress.org in the site's language, explicit database upgrade,
+   from wordpress.org in the package language the site already runs,
+   explicit database upgrade,
    re-measure, file rollback on hard failure.
 6. **Report** — what changed, what was skipped and why, what a human should
    still check. Written in neutral professional language you can forward to
@@ -103,10 +105,11 @@ same state.
 ### Optional: a priority plan every two weeks
 
 For sites where you switch it on, the skill can also keep one issue in the
-site's own private GitHub repository up to date: which installed plugins,
-themes or core carry a critical or known-exploited vulnerability (including
-ones with no update offered), what someone has asked to be updated, and what
-is on hold. Your team's issues are the record of requests and holds; the
+site's own private GitHub repository up to date: what someone has asked to
+be updated, what is on hold, and — if you also connect a
+vulnerability-monitoring account — which installed plugins, themes or core
+carry a critical or known-exploited vulnerability (including ones with no
+update offered). Your team's issues are the record of requests and holds; the
 server keeps the record of what was done. The plan makes no change to
 WordPress — it writes that one issue and its comments, and notes in your
 local site config who you approved to read it — so it is the one part you
@@ -116,23 +119,37 @@ respect the holds your team has filed. See
 
 ## What this fork adds
 
-The original skill is unchanged for any site that does not opt in. For a site
-where you add the optional settings, this fork adds:
+The original skill is unchanged for any site that does not opt in. Setup
+never switches this on: you add a `github` block to the site's entry in your
+config by hand (see [SKILL.md](SKILL.md)). Vulnerability screening is a
+second, separate setting. For a site that has opted in, this fork adds:
 
 - **A priority plan** — the rolling issue described above, refreshed on a
   cadence you set (14 days by default). When you select an opted-in site, the
   skill mentions it if the plan is overdue; it never starts one by itself.
-- **Requests and holds from your issue tracker.** An issue with the request
-  or hold label and a line such as `plugin: <slug>` is read live at the start
-  of every update run. A held plugin is left out of the run, together with any
-  plugin that has to move with it. A hold issue that does not say which
-  component it covers stops the run until you say what it protects.
-- **Vulnerability screening.** Installed plugins, themes and core are checked
-  against your monitoring account (Patchstack's App API with a read-only key,
-  or its dashboard as a fallback). An update that fixes a critical or
-  known-exploited finding is scheduled ahead of routine updates. It still
-  needs your approval, like every other update. Themes are screened and
-  reported, not updated.
+- **Requests and holds from your issue tracker.** An *open* issue counts
+  when it carries the request label or the hold label and its body has a
+  line of its own naming an installed component: `plugin: <slug>`,
+  `theme: <slug>` or `core: wordpress`. Naming a plugin in a sentence is not
+  enough. If an issue has both labels, it is a hold. Closing the issue ends
+  the hold or request.
+- **Holds are applied in every update run.** On an opted-in site, each run
+  reads the issues live, so it needs GitHub to be reachable and stops if it
+  is not. A held plugin is left out of the run, together with any plugin
+  that has to move with it. A hold issue without a usable component line
+  stops the run: you add the line, remove the hold label, or tell the agent
+  which component the hold covers. A request without one is only listed.
+- **Vulnerability screening, if you set a source.** Installed plugins,
+  themes and core are checked against the monitoring account the site is
+  already connected to — Patchstack's App API with a read-only key, or its
+  dashboard in a browser you are signed in to. It runs with each plan
+  refresh and again at the start of each update run. Among the updates that
+  are free to move, one that fixes a critical or known-exploited finding
+  goes before requested updates, and those before routine ones. The existing
+  rules still come first: core is last, plugins that belong together move
+  together, and a held or waitlisted update stays out. Every update still
+  needs your approval. Themes are screened and reported, not updated.
+  Without a source, the plan says screening is not configured.
 - **Careful publishing.** The plan is only written to a repository that is
   private and whose list of people with access you have confirmed. If either
   cannot be checked, nothing is published.
@@ -141,9 +158,10 @@ The issue tracker and the server each keep their own record — requests and
 holds in the tracker, run history and the waitlist on the server — and
 neither overwrites the other. Where they disagree, the plan says so.
 
-This part is new and has not yet had the production mileage described above;
-the first refresh on each site checks the monitoring data against what you see
-in the provider's dashboard.
+This part is new and has not yet had the production mileage described above.
+The first time the API is used on a monitoring account, compare the number
+of findings it returns with what the provider's dashboard shows for the same
+site; until that has matched, the plan marks its coverage as unknown.
 
 ## What you need
 
@@ -155,8 +173,9 @@ in the provider's dashboard.
 - WP-CLI on the server (the skill installs it in your home directory if missing).
 - Your own agent subscription/API usage — the skill is free; the tokens are yours.
 - Only for the optional priority plan: the GitHub CLI (`gh`) signed in on
-  your machine, a private GitHub repository for the site, and — for
-  vulnerability screening — a Patchstack account that monitors the site.
+  your machine and a private GitHub repository for the site. Vulnerability
+  screening is optional on top of that, and needs a Patchstack account that
+  already monitors the site.
 
 ## Install
 
@@ -207,7 +226,8 @@ The setup is a conversation, not a form. Afterwards:
 > "Update the plugins on mysite."
 
 The first run on a site is offered as a **dry run**: the full process — risk
-scores, plan, baseline measurements — without changing anything. Do that
+scores, plan, baseline measurements — without updating anything. (It does
+keep its notes and measurements in the working directory on the server.) Do that
 once; it builds trust and catches setup issues while nothing can break.
 
 ## Safety model
@@ -229,8 +249,10 @@ The skill operates under hard rules the agent may never break, including:
 - **When in doubt, it stops and asks.** A skipped plugin costs nothing;
   a broken shop costs money.
 
-A note on privacy: everything runs over *your* SSH connection from *your*
-machine. There is no third-party service in between. Whatever your agent
+A note on privacy: every command on your server runs over *your* SSH
+connection from *your* machine. There is no third-party service in between.
+Your agent also loads your site's pages to measure them and looks up
+changelogs and vulnerability reports on the public web. Whatever your agent
 reads (plugin lists, changelogs, probe output) is processed by your own
 agent's model provider, under your existing agreement with them.
 
