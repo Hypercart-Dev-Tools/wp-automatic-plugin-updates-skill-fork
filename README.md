@@ -13,6 +13,16 @@ after, roll back when something breaks, and never skip anything silently.**
 repository and your existing vulnerability-monitoring account. It is off
 unless you switch it on for a site.)
 
+> **This is a fork.** The skill was created by [EpicWP](https://github.com/epicwp)
+> (Robbert Vermeulen);
+> the original lives at
+> [epicwp/wp-automatic-plugin-updates-skill](https://github.com/epicwp/wp-automatic-plugin-updates-skill).
+> This fork is maintained by
+> [Hypercart Dev Tools](https://github.com/Hypercart-Dev-Tools) and adds the
+> optional priority plan — see [What this fork adds](#what-this-fork-adds).
+> Everything else, including the account of how the skill came about below,
+> is the original author's work and words.
+
 ## Why this exists
 
 This skill wasn't designed as a product. It grew out of maintaining real
@@ -104,6 +114,37 @@ may schedule. Update runs then
 respect the holds your team has filed. See
 [references/priority-plan.md](references/priority-plan.md).
 
+## What this fork adds
+
+The original skill is unchanged for any site that does not opt in. For a site
+where you add the optional settings, this fork adds:
+
+- **A priority plan** — the rolling issue described above, refreshed on a
+  cadence you set (14 days by default). When you select an opted-in site, the
+  skill mentions it if the plan is overdue; it never starts one by itself.
+- **Requests and holds from your issue tracker.** An issue with the request
+  or hold label and a line such as `plugin: <slug>` is read live at the start
+  of every update run. A held plugin is left out of the run, together with any
+  plugin that has to move with it. A hold issue that does not say which
+  component it covers stops the run until you say what it protects.
+- **Vulnerability screening.** Installed plugins, themes and core are checked
+  against your monitoring account (Patchstack's App API with a read-only key,
+  or its dashboard as a fallback). An update that fixes a critical or
+  known-exploited finding is scheduled ahead of routine updates. It still
+  needs your approval, like every other update. Themes are screened and
+  reported, not updated.
+- **Careful publishing.** The plan is only written to a repository that is
+  private and whose list of people with access you have confirmed. If either
+  cannot be checked, nothing is published.
+
+The issue tracker and the server each keep their own record — requests and
+holds in the tracker, run history and the waitlist on the server — and
+neither overwrites the other. Where they disagree, the plan says so.
+
+This part is new and has not yet had the production mileage described above;
+the first refresh on each site checks the monitoring data against what you see
+in the provider's dashboard.
+
 ## What you need
 
 - An agent that supports skills: Claude Code, Cowork, Cursor, Codex CLI, or
@@ -113,25 +154,33 @@ respect the holds your team has filed. See
   WP Engine, cPanel/Plesk hosts, and more.
 - WP-CLI on the server (the skill installs it in your home directory if missing).
 - Your own agent subscription/API usage — the skill is free; the tokens are yours.
+- Only for the optional priority plan: the GitHub CLI (`gh`) signed in on
+  your machine, a private GitHub repository for the site, and — for
+  vulnerability screening — a Patchstack account that monitors the site.
 
 ## Install
+
+These commands install this fork. For the original skill without the
+priority plan, clone
+[epicwp/wp-automatic-plugin-updates-skill](https://github.com/epicwp/wp-automatic-plugin-updates-skill)
+instead.
 
 **Claude Code** (personal skill, available in every project):
 
 ```bash
-git clone https://github.com/epicwp/wp-automatic-plugin-updates-skill.git ~/.claude/skills/wp-plugin-updates
+git clone https://github.com/Hypercart-Dev-Tools/wp-automatic-plugin-updates-skill-fork.git ~/.claude/skills/wp-plugin-updates
 ```
 
 **Codex CLI:**
 
 ```bash
-git clone https://github.com/epicwp/wp-automatic-plugin-updates-skill.git ~/.codex/skills/wp-plugin-updates
+git clone https://github.com/Hypercart-Dev-Tools/wp-automatic-plugin-updates-skill-fork.git ~/.codex/skills/wp-plugin-updates
 ```
 
 **Cursor:**
 
 ```bash
-git clone https://github.com/epicwp/wp-automatic-plugin-updates-skill.git ~/.cursor/skills/wp-plugin-updates
+git clone https://github.com/Hypercart-Dev-Tools/wp-automatic-plugin-updates-skill-fork.git ~/.cursor/skills/wp-plugin-updates
 ```
 
 **Cowork:** download this repo as a ZIP (green "Code" button → Download ZIP),
@@ -142,8 +191,8 @@ Code instead.
 **Any other agent** (workspace mode — no skill support needed):
 
 ```bash
-git clone https://github.com/epicwp/wp-automatic-plugin-updates-skill.git
-cd wp-automatic-plugin-updates-skill
+git clone https://github.com/Hypercart-Dev-Tools/wp-automatic-plugin-updates-skill-fork.git
+cd wp-automatic-plugin-updates-skill-fork
 # start your agent here — AGENTS.md/CLAUDE.md route it to the skill
 ```
 
@@ -239,13 +288,21 @@ research on a site with 15–25 pending updates is the bulk of it.
 
 The risk model and the probe set get better through field reports. If a run
 missed a risk factor, needed a probe that didn't exist, or hit a host where
-setup failed — [open an issue](https://github.com/epicwp/wp-automatic-plugin-updates-skill/issues).
+setup failed — [open an issue](https://github.com/Hypercart-Dev-Tools/wp-automatic-plugin-updates-skill-fork/issues).
 PRs welcome, especially host-specific setup guidance and new probes.
+
+Reports about the priority plan belong here. If what you found is in the
+original skill and not specific to this fork, the
+[original project](https://github.com/epicwp/wp-automatic-plugin-updates-skill/issues)
+benefits from hearing it too.
 
 ## License
 
 MIT — see [LICENSE](LICENSE). Built by [EpicWP](https://github.com/epicwp)
-from a battle-tested internal procedure.
+from a battle-tested internal procedure; the copyright notice in LICENSE is
+theirs and stays. The priority plan was added in this fork by
+[Hypercart Dev Tools](https://github.com/Hypercart-Dev-Tools) under the same
+license.
 
 **Disclaimer:** you run this on your own sites at your own risk. It is
 designed to be careful, but no update process is risk-free. Keep backups.
