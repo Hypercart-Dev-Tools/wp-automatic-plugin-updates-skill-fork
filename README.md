@@ -80,13 +80,16 @@ Tools that update your plugins save you clicks. This saves you the thinking.
 2. **Judge** — fresh update list, changelog research (local first, CVE
    databases when needed), and a risk score per plugin built from named,
    countable factors. High risk, database migrations, and dead licenses go
-   to a waitlist — with reasons.
+   to a waitlist — with reasons. (A plugin whose update cannot be downloaded
+   is waitlisted without changelog research: it could not be installed
+   anyway.)
 3. **Ask** — you get the plan: order, scores, factors, waitlist. Nothing
    is updated until you approve. No update ever runs unattended, by design.
 4. **Measure** — a frozen set of probes runs twice as a baseline: page
    statuses, PHP error signatures, plugin states, and on WooCommerce shops
    also products, payment gateways, shipping zones, and checkout fields.
-5. **Update** — one plugin at a time: snapshot, update (pinned to the exact
+5. **Update** — one plugin at a time (plugins that must move together form
+   one group, measured after its last member): snapshot, update (pinned to the exact
    researched version where possible), cache flush, re-measure, compare.
    Hard failure → automatic file rollback, re-verified against the baseline.
    WordPress core, when a release is offered, is the last unit of the run
@@ -136,7 +139,8 @@ second, separate setting. For a site that has opted in, this fork adds:
 - **Holds are applied in every update run.** On an opted-in site, each run
   reads the issues live, so it needs GitHub to be reachable and stops if it
   is not. A held plugin is left out of the run, together with any plugin
-  that has to move with it. A hold issue without a usable component line
+  that has to move with it; it is reported as held and is not added to the
+  waitlist. A hold issue without a usable component line
   stops the run: you add the line, remove the hold label, or tell the agent
   which component the hold covers. A request without one is only listed.
 - **Vulnerability screening, if you set a source.** Installed plugins,
@@ -159,9 +163,11 @@ holds in the tracker, run history and the waitlist on the server — and
 neither overwrites the other. Where they disagree, the plan says so.
 
 This part is new and has not yet had the production mileage described above.
-The first time the API is used on a monitoring account, compare the number
-of findings it returns with what the provider's dashboard shows for the same
-site; until that has matched, the plan marks its coverage as unknown.
+The API is asked two separate questions — which findings are critical, and
+which are known to be exploited. The first time it is used on a monitoring
+account, compare each of the two counts with what the provider's dashboard
+shows for the same site. Until a count has matched, the plan marks that part
+of its coverage as unknown.
 
 ## What you need
 
@@ -257,13 +263,15 @@ reads (plugin lists, changelogs, probe output) is processed by your own
 agent's model provider, under your existing agreement with them.
 
 The optional priority plan is the exception, and only on sites where you
-enable it: it publishes the site's component names, versions and
-vulnerability findings to the private GitHub repository you name, and it
-reads vulnerability data from the monitoring account the site is already
-connected to (through that provider's API with a read-only key — the lookup
-sends the site's hostname and the provider's ID for the site — or by reading
-its dashboard in a browser you are signed in to). It refuses to publish to a
-repository that is not private, and asks you to confirm who has access first.
+enable it: it publishes the site's component names and versions, with what
+is requested and held, to the private GitHub repository you name. It refuses
+to publish to a repository that is not private, and asks you to confirm who
+has access first. Only if you have also configured screening does it read
+vulnerability data from the monitoring account the site is already connected
+to (through that provider's API with a read-only key — the lookup sends the
+site's hostname and the provider's ID for the site — or by reading its
+dashboard in a browser you are signed in to) and publish those findings in
+the same issue.
 
 ## What it deliberately does not do
 
