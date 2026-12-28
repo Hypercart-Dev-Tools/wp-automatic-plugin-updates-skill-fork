@@ -234,9 +234,9 @@ of its coverage as unknown.
   screening is optional on top of that, and needs a Patchstack account that
   already monitors the site.
 - Only when you want the agent to read or click in a portal you are signed in to
-  (WP Engine, Patchstack): Chrome 144 or newer and Node.js 22. The agent gets a
-  separate Chrome window with its own profile, not your everyday one. You sign in
-  yourself, and Chrome asks you to allow each agent session. See
+  (WP Engine, Patchstack): Chrome with the Claude or the ChatGPT extension. The
+  agent works in its own tab of the Chrome you use every day; you sign in
+  yourself. Other agents can use Chrome's remote control. See
   [references/browser.md](references/browser.md).
 
 ## Install
