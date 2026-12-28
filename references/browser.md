@@ -22,10 +22,12 @@ Look for Chrome tools in this session first. There → go to the rules.
 | Another agent | Chrome's remote control, below |
 
 Chrome must be running. A setting changed now counts from the **next** session.
-Every agent session connects by itself, so several can work at once.
+Every agent session connects by itself, so several can work at once. Codex and
+remote control can see the user's other tabs, also when they work only in their
+own: say so, so that the user can close private ones first.
 
-**Another agent**: Chrome 144 or newer and Node.js 22.12 or newer. Add this
-server to its MCP settings, after showing it to the user:
+**Another agent**: Chrome 144 or newer and Node.js 22.12 or newer. Show the
+user this server, and add it to the agent's MCP settings on a yes:
 
 ```
 npx -y chrome-devtools-mcp@1.17.0 --autoConnect --no-javascript-evaluation --no-category-network --no-category-performance --no-usage-statistics
@@ -33,8 +35,8 @@ npx -y chrome-devtools-mcp@1.17.0 --autoConnect --no-javascript-evaluation --no-
 
 The user switches remote debugging on at `chrome://inspect/#remote-debugging`
 and clicks **Allow** when Chrome asks. An unexpected question, with no agent at
-work → do not allow it. This route sees every open tab: have the user close
-private ones first.
+work → do not allow it. When the last session is done, the user switches remote
+debugging off again.
 
 ## Rules in every browser
 
@@ -45,7 +47,7 @@ private ones first.
   says to ask, you ask in the conversation.
 - Only the user signs in. Never type, ask for or store a password or a
   two-factor code, and never use a sign-in form, also when the browser would
-  fill it in. Signed out → ask the user.
+  fill it in. Signed out → what the calling step says for that.
 - Never read or copy cookies, stored data or saved passwords.
 - Stay on the portal the step names, and on the environment that matches the
   site's `url`. Check the address before every click. Click only what that step
@@ -66,7 +68,7 @@ private ones first.
 | the extension is not connected | Chrome is closed, the extension is off, or it is signed in with another account |
 | `Could not connect to Chrome` (remote control) | Chrome is closed, or remote debugging is off |
 
-Two attempts, then stop: the user does the step by hand.
+Two attempts, then do what the calling step says when there is no browser.
 
 **First use.** Both extensions were tried on a public page only, not on a portal;
 remote control was tried with a test profile only. The first time, have the user
