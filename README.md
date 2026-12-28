@@ -122,17 +122,17 @@ respect the holds your team has filed. See
 
 ## What this fork adds
 
-Nothing in this section applies to a site that does not opt in. Setup asks
-once whether the site has a private GitHub repository to track updates in;
-answer no and nothing is switched on (see [SKILL.md](SKILL.md)). Vulnerability
-screening is a second, separate setting. For a site that has opted in, this
-fork adds:
+This part is only for sites that opt in, with a `github` block in the site's
+entry in your config (see [SKILL.md](SKILL.md)). Vulnerability screening is a
+second, separate setting. For a site that has opted in, this fork adds:
 
-- **One active campaign issue per site.** All update rounds of a site are
-  followed in one open issue in its own repository, recognised by the site's
-  address, whoever opened it. The skill looks for it before anything else and
-  asks before it creates, closes or reopens one; if the campaign has gone
-  quiet for two rounds, it asks whether to close it and start fresh.
+- **One active campaign issue per site.** Setup asks once whether the site has a
+  private GitHub repository to track updates in; answer no and nothing is
+  switched on. All update rounds of a site are followed in one open issue in
+  its own repository, recognised by the site's address, whoever opened it. The
+  skill looks for it before anything else and asks before it creates, closes or
+  reopens one; if the campaign has gone quiet for two rounds, it asks whether
+  to close it and start fresh.
 - **Anyone can pick up the round.** The issue says where things stand, what
   the last run did and what is left for a person, and is assigned to whoever
   is on it. A colleague with access to the server and the repository

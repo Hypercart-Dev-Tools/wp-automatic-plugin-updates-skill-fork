@@ -11,7 +11,11 @@ apply throughout and override everything here.
 
 **Dry run:** when the user chose a dry run (`DRYRUN=true` — always offer it if
 `first_run_done` is false), do everything below *except* the actual update
-commands. Say so in the plan and the report.
+commands. Say so in the plan and the report. In the loop, each unit gets its
+snapshot and the check of it, the measurement (steps 3 and 4) and a `dryrun`
+history line. Nothing was installed, so steps 2b, 5 and 6 do not apply: **a
+dry run never rolls back**, retries or touches the waitlist. A difference
+between two measurements is something to report.
 
 Persistent files on the server (the system's memory between runs):
 
@@ -249,9 +253,9 @@ then treat that component as held for this run.
 
 **Find the site's campaign now** ([campaign.md](campaign.md) steps 1, 2 and
 4), after the private-repository and audience checks. Reading only. Say who is
-on it and when it last moved. If there is no active campaign, an outdated one
-or several, settle that as a question of its own **before 1.6**, so that the
-plan can name a real issue. Not settled, or a check fails → the run may go on
+on it and when it last moved. If there is no active campaign, an outdated one,
+a `DAMAGED` one or several, settle that as a question of its own **before
+1.6**, so that the plan can name a real issue. Not settled, or a check fails → the run may go on
 at the user's word, and publishes nothing. A dry run reports what it found and
 writes nothing.
 
@@ -492,10 +496,11 @@ entry with no issue, a hold on something not installed, a hold covering one
 member of a group).
 It also lists, at the top, every unmapped issue from 1.1: unmapped requests
 as information, and any unmapped hold with how the user resolved it.
-And it names the campaign issue and shows the form of the comment this run
-will post there (campaign.md step 5). The user can approve the updates and
-decline the comment. Sibling evidence is shown beside the plan, marked "for
-you only".
+If the campaign was settled in 1.1 and the checks passed, it also names that
+issue and shows the comment and the status lines this run will write there
+(campaign.md step 5). The user can approve the updates and decline both.
+Otherwise, and in a dry run, say that nothing will be published. Sibling
+evidence is shown beside the plan, marked "for you only".
 
 ---
 
@@ -814,8 +819,9 @@ tool references):
 
 - What was updated (from → to)
 - What was skipped and why (waitlisted items with their counted factors;
-  license blocks marked as commercial actions). Observed reasons use the
-  phrases of campaign.md step 5: no raw output, paths or tool names
+  license blocks marked as commercial actions). Reasons, here and in the
+  reconcile rows, use the phrases of campaign.md step 5: no raw output, paths
+  or tool names
 - What was rolled back and what was observed
 - What a human should check — always include invoicing and transactional
   email for critical-path updates (the un-probeable blind spot)

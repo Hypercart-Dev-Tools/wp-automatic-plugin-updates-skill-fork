@@ -404,6 +404,10 @@ Rules that override the table:
   raises urgency and puts the trade-off in front of a human — the same
   exception risk-model.md describes for actively exploited vulnerabilities.
 
+A waitlist reason shown in this issue is always one of the phrases of
+campaign.md step 5, never the text in the file: that can hold raw output or a
+path.
+
 **Reconcile rows.** List every disagreement between the two records:
 
 - a request for a component that is on the waitlist ("requested, waitlisted
@@ -461,10 +465,11 @@ Checked and clear: N components. Screening coverage unknown: N components.
 <!-- /update-campaign -->
 ```
 
-On a refresh, take "Last update run" from the newest run comment. "Left for
-a person" lists what is blocked and waits for someone, with a reason from the
-list in campaign.md step 5 — the only wording for reasons anywhere in this
-issue, blockers included.
+On a refresh, take "Last update run" from the run comment with the latest
+RUNID. "Left for a person" lists what is blocked and waits for someone. Reasons
+use the list in campaign.md step 5. The Blocker column may also use the fixed phrases of step 4
+and the worked examples ("held by #57", "no fix confirmed", "inactive — remove
+or update manually"). Nothing else is written as a reason in this issue.
 
 **Wording (hard rule 8).** A client may read this issue. No reference to AI,
 agents, skills, command-line tools or this procedure — in the body, the
@@ -569,8 +574,8 @@ inactive, Critical 9.1; theme `example-theme`, Critical 9.6, update offered.
 **6. Requested, already waitlisted.** Issue #61 (`plugin-update`,
 `plugin: example-crm`); `waitlist.json` has `example-crm`, 2026-11-02,
 "database migration".
-→ `P1` row with blocker `waitlisted 2026-11-02: database migration`, and a
-reconcile row. It stays blocked.
+→ `P1` row with blocker `waitlisted 2026-11-02: database change, needs a
+person`, and a reconcile row. It stays blocked.
 
 **7. One lookup fails.** Advisory retrieval for critical severity succeeds;
 the known-exploited retrieval returns status `403`.
@@ -629,6 +634,8 @@ with a run comment that ends in "Not finished: example-shop". `bob` asks for a
 refresh from another machine, where the site is called `acme`.
 → the address finds #40; `bob` is told that `ann` has it and what was left.
 After a yes `bob` is the assignee and the refresh edits #40. No new issue.
+Before an update run `bob` also confirms the shared `workdir`, where the history
+shows a real run: `first_run_done: true`.
 
 **16. An outdated campaign.** #40 last moved 45 days ago.
 → ask: continue #40, or close it and start a new one. A scheduled refresh
