@@ -71,7 +71,12 @@ and let the user pick. Confirm:
 
 ```bash
 ssh <alias> 'cd <wproot> && php -r "echo PHP_VERSION;" && ls wp-content/plugins | head -3'
+ssh <alias> 'cd <wproot> && wp option get home 2>/dev/null'
 ```
+
+The second line must be the URL from step 1. A different address is a staging
+copy or the wrong install: resolve it here, before anything is written. (No
+WP-CLI yet? Do this check right after step 4.)
 
 ## 4. Verify WP-CLI
 
@@ -111,17 +116,113 @@ unavailable for this site, which weakens verification. Record it; don't hide it.
 
 ## 6. Choose the workdir
 
-Must be **outside the webroot** (snapshots and dumps must never be
-web-reachable, and host malware scanners quarantine stray zips in webroots):
+Must be **outside the webroot** (snapshots must never be
+web-reachable, and host malware scanners quarantine stray zips in webroots).
+There is one exception, WP Engine, below.
+
+**a. Look for existing records first.** A colleague may have connected this
+site before. Their waitlist and history are this site's memory; a second,
+empty workdir would forget it.
 
 ```bash
-ssh <alias> 'mkdir -p ~/private/plugin-updates && echo OK'
+ssh <alias> 'find ~/ <wproot>/_wpeprivate/ -maxdepth 3 \( -name history.jsonl -o -name waitlist.json \) 2>/dev/null | while read -r f; do d=$(dirname "$f"); echo "$d site=$(cat "$d/site" 2>/dev/null || echo unknown)"; done | sort -u'
 ```
 
-If `~/private` fails, try another home-level directory (`~/plugin-updates`).
-If the account cannot write anywhere outside the webroot, **stop**: this
-hosting setup is not supported yet. Ask the user to open a GitHub issue with
-the host's name rather than improvising a webroot location.
+Also ask whether someone else runs updates for this site and where they keep
+the records. The `site` file says which install a workdir belongs to. Compare
+addresses without the scheme and the trailing slash:
+
+| `site` | What to do |
+|---|---|
+| this install | use that workdir |
+| another address | ask: the same install under a new address, or a different site? **Same**, confirmed → keep the workdir with everything in it and rewrite `site`. **Different** → leave it alone entirely and choose a directory with this site's host in its name (`~/private/plugin-updates-<host>`) |
+| `unknown` (older records) | show the `site` values in its `history.jsonl` and ask |
+
+**b. Pick the location.** Default `~/private/plugin-updates`; if `~/private`
+fails, another home-level directory (`~/plugin-updates`).
+
+**WP Engine: `<wproot>/_wpeprivate/plugin-updates`**, with the `<wproot>`
+whose address was checked in step 3 and nothing else. There it is the
+environment's own directory, `~/sites/<environment>`; if it is not, stop. On
+that host
+everything outside the site root, the home directory included, is discarded
+when the SSH session ends. `_wpeprivate` stays and is documented as not
+reachable from the web. Every environment has its own, so records of a
+different site in there mean the wrong environment: stop. The host's backups
+do not include this directory.
+
+No other location inside the webroot is acceptable, on any host.
+
+Whatever directory you chose, or were given: check how it is written, where it
+really is, and what is in it, before writing anything.
+
+```bash
+case '<workdir>' in *//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
+ssh <alias> 'bash -s' <<'SH'
+W=<workdir>; P=$W
+while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
+A=$(cd "$P" 2>/dev/null && pwd -P); R=$(cd <wproot> 2>/dev/null && pwd -P); T=$R
+[ -n "$A" ] && [ -n "$R" ] || { echo "LOCATION UNKNOWN"; exit; }
+[ -f "$R/../index.php" ] && T=$(cd "$R/.." && pwd -P)
+case "$A${W#"$P"}" in "$R/_wpeprivate/plugin-updates") echo "LOCATION WPE-PRIVATE";; "$T"|"$T"/*) echo "LOCATION IN SITE";; *) echo "LOCATION OK";; esac
+SH
+ssh <alias> "echo site=\$(cat <workdir>/site 2>/dev/null); ls -lA <workdir> 2>/dev/null"
+```
+
+`WORKDIR UNSAFE` → stop and write the path out first: from `~/` or `/`, with
+no `//`, `.`, `..` or slash at the end. A relative path means one place at
+login and another one after `cd <wproot>`. Save it in the config in that form.
+
+The second command follows links, also in the folders above, and compares the
+real place with the real place of the site. Only `LOCATION OK` passes, and on
+WP Engine only `LOCATION WPE-PRIVATE`. `LOCATION IN SITE` → a folder on the way
+leads into the website (`~/private` can be such a link); choose another
+directory. `LOCATION UNKNOWN` → stop.
+
+Known limit, left as it is on purpose: when WordPress sits in a subfolder of a
+website whose start page is not an `index.php`, or more than one folder down,
+the command does not know where the website begins. On such a site, make sure
+yourself that no folder on the way to the workdir is a link into the website.
+
+No such directory, or an empty one → free to use. Anything in it, even a
+single file → it belongs to someone: decide with the table in **a** first.
+
+**c. Prove that files survive.** Two separate connections, on every host:
+
+```bash
+T=$(date +%s)$RANDOM
+ssh -o ControlPath=none <alias> "umask 077; W=<workdir>; [ ! -L \"\${W%/}\" ] && mkdir -p <workdir> && chmod 700 <workdir> && echo $T > <workdir>/storage-check && echo WRITTEN"
+ssh -o ControlPath=none <alias> "cat <workdir>/storage-check 2>/dev/null || echo LOST; rm -f <workdir>/storage-check"
+```
+
+The second connection must print the same number. `LOST`, or anything else:
+this directory cannot hold a snapshot. No `WRITTEN` → skip the second command:
+the directory cannot be written, or it is a link to another place; choose the
+real directory.
+
+**d. Prove that `_wpeprivate` is private** (only when the workdir is there).
+The test uses its own directory with one readable file, never the workdir:
+
+```bash
+N=check$RANDOM$RANDOM; T=token$(date +%s)$RANDOM; B=$(mktemp)
+ssh <alias> "cd <wproot>/_wpeprivate && mkdir $N && chmod 755 $N && echo $T > $N/probe.txt && chmod 644 $N/probe.txt && echo WRITTEN"
+CODE=$(curl -q -s --max-time 30 -o "$B" -w '%{http_code}' "https://<host>/_wpeprivate/$N/probe.txt") || CODE="incomplete $CODE"
+grep -q "$T" "$B"; case "$?:$CODE" in 0:*) echo EXPOSED;; 1:403|1:404) echo PRIVATE;; *) echo "UNPROVEN $CODE";; esac
+ssh <alias> "cd <wproot>/_wpeprivate && rm -f $N/probe.txt && rmdir $N"; rm -f "$B"
+```
+
+Only `WRITTEN` followed by `PRIVATE` passes. `UNPROVEN` (a redirect, a login
+prompt, a server error, a broken-off or missing answer) is not a pass: find out why, then repeat.
+
+**e. Name the owner:**
+
+```bash
+ssh <alias> 'cd <wproot> && wp option get home 2>/dev/null > <workdir>/site && cat <workdir>/site'
+```
+
+If no location passes, **stop**: this hosting setup is not supported yet. Ask
+the user to open a GitHub issue with the host's name rather than improvising
+a webroot location.
 
 ## 7. Read-only baseline check
 
@@ -138,15 +239,15 @@ free disk space, whether WooCommerce is active, which translation plugin
 (`wp pll languages` / `wp option get WPML` vary — just note the plugin and ask
 the user which languages the site serves). Flag now, not during a run:
 
-- Free disk < 5 GB → warn; runs need room for snapshots and a DB dump.
-- `wp option get home` should match the URL from step 1. Mismatch → staging or
-  wrong install; resolve before saving.
+- Free disk < 5 GB → warn; runs need room for snapshots.
+- `wp option get home` still matches the URL from step 1 (checked in step 3).
 
 ## 8. Save and confirm
 
 Create `~/.wp-plugin-updates/` if needed and write the entry per the format in
 SKILL.md (`first_run_done: false`, `maxrisk: 6` and `core_updates: true` by
-default). Show the user what
+default). With existing records from 6a, propose `first_run_done` from the
+history instead (only `dryrun` lines → `false`) and let the user confirm it. Show the user what
 was saved, then offer the next step:
 
 > "Site connected. Want me to do a **dry run** now? It walks the entire update

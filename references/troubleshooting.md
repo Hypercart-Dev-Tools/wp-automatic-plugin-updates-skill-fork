@@ -11,7 +11,7 @@ most users have simply never opened that page.
 | **Kinsta** | MyKinsta → Sites → (site) → Info: the full SSH command with host, user and port is shown there. SSH keys are added under User Settings. |
 | **SiteGround** | Site Tools → Devs → SSH Keys Manager: generate or import a key there, then use the shown user/host with **port 18765**. |
 | **Cloudways** | Server → Master Credentials for SSH user/host; add your public key under SSH Public Keys. Application-level credentials also work. |
-| **WP Engine** | Add your public key in the User Portal (SSH keys). Then `ssh <env>@<env>.ssh.wpengine.net`. |
+| **WP Engine** | Add your public key in the User Portal (SSH keys). Then `ssh <env>@<env>.ssh.wpengine.net`. The home directory does not survive the session: the workdir goes in `_wpeprivate` (setup.md §6). |
 | **cPanel hosts** (many brands) | cPanel → Security → SSH Access → Manage SSH Keys. Some shared hosts require enabling shell access first or asking support. |
 | **Plesk hosts** | Subscription → Web Hosting Access → set shell access to `/bin/bash`. |
 | **Hostinger** | hPanel → Advanced → SSH Access. |
@@ -119,8 +119,14 @@ mandatory `<?php` opening tag (eval-file does an include).
 
 ## Workdir problems
 
-- Cannot create a directory outside the webroot — see setup.md §6: without
-  one, this host isn't supported yet; don't improvise webroot storage.
+- Cannot create a directory outside the webroot — see setup.md §6. Only WP
+  Engine has an approved place inside it. Any other host without one isn't
+  supported yet; don't improvise webroot storage.
+- `LOST` at setup or at the start of a run — the host throws away files
+  outside the site root when the session ends. Known for WP Engine; use its
+  `_wpeprivate` location (setup.md §6). The host's own backups leave that
+  directory out, so restoring one does not bring the records back. A run never continues on a workdir
+  that loses files: the snapshot would be gone when you need it.
 - Host malware scanner quarantined snapshots — snapshots use predictable
   directory names inside the workdir (outside the webroot) precisely to avoid
   this; if it still happens, report which host/scanner in a GitHub issue.

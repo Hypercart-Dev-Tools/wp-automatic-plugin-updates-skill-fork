@@ -76,11 +76,13 @@ Tools that update your plugins save you clicks. This saves you the thinking.
 
 1. **Connect** — a guided, conversational setup per site: SSH access (the
    skill helps you find and configure it, even if you've never used SSH),
-   WP-CLI check, error log, a safe working directory outside the webroot.
+   WP-CLI check, error log, a safe working directory outside the webroot
+   (on WP Engine, the host's private directory, after a check that it cannot
+   be opened from the web).
 2. **Judge** — fresh update list, changelog research (local first, CVE
    databases when needed), and a risk score per plugin built from named,
    countable factors. High risk, database migrations, and dead licenses go
-   to a waitlist — with reasons. (A plugin whose update cannot be downloaded
+   to a waitlist — with reasons and a date to look again. (A plugin whose update cannot be downloaded
    is waitlisted without changelog research: it could not be installed
    anyway.)
 3. **Ask** — you get the plan: order, scores, factors, waitlist. Nothing
@@ -88,6 +90,8 @@ Tools that update your plugins save you clicks. This saves you the thinking.
 4. **Measure** — a frozen set of probes runs twice as a baseline: page
    statuses, PHP error signatures, plugin states, and on WooCommerce shops
    also products, payment gateways, shipping zones, and checkout fields.
+   A block-based checkout cannot be measured this way; the report then asks a
+   person to look at it.
 5. **Update** — one plugin at a time (plugins that must move together form
    one group, measured after its last member): snapshot, update (pinned to the exact
    researched version where possible), cache flush, re-measure, compare.
@@ -120,11 +124,19 @@ may schedule. Update runs then
 respect the holds your team has filed. See
 [references/priority-plan.md](references/priority-plan.md).
 
+## Changed for every site
+
+This fork changes four things for every site: records that survive on WP
+Engine, a date on which a waitlisted update is looked at again, a check for
+block-based checkouts, and a database backup made with your host and confirmed
+before anything is updated, instead of a dump written to the server.
+Apart from these four, a site that does not opt in to the features below works
+like the original.
+
 ## What this fork adds
 
-The original skill is unchanged for any site that does not opt in. Setup
-never switches this on: you add a `github` block to the site's entry in your
-config by hand (see [SKILL.md](SKILL.md)). Vulnerability screening is a
+This part is only for sites that opt in, with a `github` block in the site's
+entry in your config (see [SKILL.md](SKILL.md)). Vulnerability screening is a
 second, separate setting. For a site that has opted in, this fork adds:
 
 - **A priority plan** — the rolling issue described above, refreshed on a
@@ -151,7 +163,8 @@ second, separate setting. For a site that has opted in, this fork adds:
   are free to move, one that fixes a critical or known-exploited finding
   goes before requested updates, and those before routine ones. The existing
   rules still come first: core is last, plugins that belong together move
-  together, and a held or waitlisted update stays out. Every update still
+  together, and an update that is held or still blocked on the waitlist stays
+  out. Every update still
   needs your approval. Themes are screened and reported, not updated.
   Without a source, the plan says screening is not configured.
 - **The host's own updater, if you name one.** For a site on WP Engine with
@@ -161,8 +174,8 @@ second, separate setting. For a site that has opted in, this fork adds:
   The plan shows this, and flags a hold or waitlist entry on a plugin the
   host would update anyway. An update run still stops while the host's
   updater is active, until you pause it yourself. It carries no
-  vulnerability data, so it does not replace screening, and the agent never
-  changes anything in the portal. The page reading has not yet been checked
+  vulnerability data, so it does not replace screening, and the agent only
+  reads Smart Plugin Manager, never changes anything in it. The page reading has not yet been checked
   against a live account.
 - **Careful publishing.** The plan is only written to a repository that is
   private and whose list of people with access you have confirmed. If either
@@ -252,16 +265,21 @@ The skill operates under hard rules the agent may never break, including:
 
 - Never more than **one plugin at a time** (or one linked group that must
   move together) — otherwise you can't know what broke the site.
-- **Nothing is ever left in the webroot** — snapshots and dumps live outside it.
+- **Nothing is ever left where the web can reach it** — snapshots
+  live outside the webroot, or on WP Engine in its private directory.
 - **Never a real order, never test email** — nothing that fires payments,
   invoices, or messages to customers.
 - **The database is never restored automatically.** Files yes; a DB restore
   destroys orders that arrived in the meantime and always requires a human.
 - Plugins that run **database migrations are never auto-updated** — waitlisted.
   The only migration the skill ever runs is WordPress core's own database
-  upgrade, inside the core unit, after a fresh dump.
+  upgrade, inside the core unit, once a backup made today is confirmed.
 - Snapshots are kept **at least 30 days** — premium plugins often can't be
   re-downloaded.
+- **No database dump is written to your server.** A backup is made with
+  your host before a real run, and nothing is updated until it is confirmed. On
+  WP Engine the agent can click it for you, in a browser you are signed in to,
+  after you say yes.
 - **When in doubt, it stops and asks.** A skipped plugin costs nothing;
   a broken shop costs money.
 

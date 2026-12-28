@@ -46,7 +46,8 @@ everything looks green because nothing was measured.
 
 ## The core set
 
-P1–P4 always. P5–P8 only when WooCommerce is active (else `unavailable`).
+P1–P4 always. P5–P8, P8a included, only when WooCommerce is active (else
+`unavailable`).
 
 ### P1 `http_status` — per URL from the site profile
 
@@ -202,14 +203,44 @@ echo implode( ',', $zones ) . "\n";
 PHP
 ```
 
-### P8 `wc_checkout_fields` (WooCommerce)
+### P8a `wc_checkout_type` (WooCommerce)
+
+Run it before P8; it decides whether P8 can measure anything:
+
+```bash
+ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
+<?php
+$page = wc_get_page_id( 'checkout' );
+$util = 'Automattic\WooCommerce\Blocks\Utils\CartCheckoutUtils';
+if ( $page <= 0 || ! get_post( $page ) ) {
+    echo "unknown\n";
+} elseif ( is_callable( [ $util, 'is_checkout_block_default' ] ) ) {
+    echo $util::is_checkout_block_default() ? "block\n" : "classic\n";
+} else {
+    echo has_block( 'woocommerce/checkout', $page ) ? "block\n" : "classic\n";
+}
+PHP
+```
+
+- `classic` → run P8.
+- `block` → the checkout block builds its fields in the visitor's browser, so
+  P8 has nothing to read. P8 is `unavailable`: outside the set, not a dropped
+  probe. P8a itself stays in the set, and the report asks a person to look at
+  the checkout (update-run.md, "The report").
+- `unknown` (no checkout page) or empty → the probe saw nothing: the gate
+  above stops the run.
+
+A different value after an update is a **hard** difference: the checkout
+itself was swapped, and P8 lost or gained its meaning with it.
+
+### P8 `wc_checkout_fields` (WooCommerce, when P8a reads `classic`)
 
 ```bash
 curl -s -H 'Cache-Control: no-cache' "<CHECKOUT_URL>?cb=$(date +%s%N)" | grep -oE 'name="[a-z_]+"' | sort -u
 ```
 
 > **P8 often drops out, and that should be visible.** Without a cart session
-> many checkouts 302 or render no fields; P8 returns nothing and the run stops
+> many classic checkouts 302 or render no fields; P8 returns nothing and the run stops
 > via the gate — deliberately, to expose a real coverage gap instead of hiding
 > it behind P6/P7. When it happens, discuss it with the user. Usually the
 > right answer is to remove P8 from the core set *for this site* and record it

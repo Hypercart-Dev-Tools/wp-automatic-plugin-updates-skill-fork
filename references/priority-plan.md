@@ -402,13 +402,18 @@ Rules that override the table:
 **Reconcile rows.** List every disagreement between the two records:
 
 - a request for a component that is on the waitlist ("requested, waitlisted
-  on `<date>`: `<reason>`") — stays blocked until a human resolves it
+  on `<date>`: `<reason>`") — stays blocked
+  until an update run re-checks it or a human resolves it
 - a waitlist entry with no matching site issue
 - a hold or request naming a component that is not installed
 - a hold on one member of a linked group whose partners have no hold
 
 Closing a GitHub issue never clears a waitlist entry, and a hold never
 creates one.
+
+A waitlist entry that is due (update-run.md 1.1: its `recheck` date has
+passed, a newer version is offered, or it has no date) shows "re-check due"
+in its blocker. It is still blocked here. Only an update run re-checks it.
 
 ---
 
@@ -609,13 +614,16 @@ to 6.9", its pending update declares 7.1. Core 6.9 → 7.1 scores 5 while that
 pending update is part of the run (the plugin counts with its new
 declaration).
 `example-shop-addon` is in a linked group with `example-shop-base`, which is
-on `waitlist.json` (no hold involved).
+on `waitlist.json` and still blocked (no hold involved).
 → the group is excluded in 1.5; in 1.5b core is re-scored with
 `example-shop-addon` at its *installed* declaration — an active
 critical-path plugin declaring 6.9 or lower for a 7.1 target, the core
 table's compatibility factor (risk-model.md) — which adds 2: 7 > `maxrisk` 6,
 so core is waitlisted this run.
-The same happens when the group is excluded by a hold.
+The same happens when the group is excluded by a hold. If the base passes its
+re-check in this run, the group stays in and core stays at 5. If that group is
+approved but then fails to install or is rolled back, core is scored again
+right before its unit: 7, waitlisted.
 
 ---
 
