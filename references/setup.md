@@ -23,7 +23,7 @@ Ask (in one short message) for:
 Staging copies often do, before WordPress is reached:
 
 ```bash
-curl -q -sI --max-time 30 <url> | grep -iE '^HTTP|^www-authenticate|^location'
+curl -q -s -o /dev/null -D - --max-time 30 <url> | grep -iE '^HTTP|^www-authenticate|^location'
 ```
 
 - A redirect to another address of the same site (`https`, `www`) → repeat with
@@ -43,13 +43,12 @@ this conversation. Give them this block with `<host>` (the address without
 ```bash
 ( set +x; umask 077; F=~/.wp-plugin-updates/<sitename>.netrc; mkdir -p ~/.wp-plugin-updates
 printf 'User name: '; IFS= read -r U; printf 'Password (not shown): '; IFS= read -rs P; echo
-case "$U|$P" in '#'*|*'|#'*|*[[:space:]\"\\]*) echo "NOT SAVED: starts with #, or contains a space, a quote or a backslash"; exit;; esac
-[ -n "$U" ] && [ -n "$P" ] || { echo "NOT SAVED: empty"; exit; }
+for V in "$U" "$P"; do case "$V" in ''|'#'*|*[[:space:]\"\\]*) echo "NOT SAVED: empty, starts with #, or contains a space, a quote or a backslash"; exit;; esac; done
 printf 'machine %s login %s password %s\n' '<host>' "$U" "$P" > "$F" && chmod 600 "$F" && echo SAVED )
 ```
 
-`NOT SAVED: starts with …` → the file cannot hold that password; have a new one set
-at the host.
+`NOT SAVED` → typed wrong, or the file cannot hold that password: then have a new
+one set at the host.
 
 From here on `<LOGIN>`, in every command of this skill, stands for
 
@@ -269,8 +268,9 @@ grep -q "$T" "$B"; case "$?:$CODE" in 0:*) echo EXPOSED;; 1:403|1:404) echo PRIV
 ssh <alias> "cd <wproot>/_wpeprivate && rm -f $N/probe.txt && rmdir $N"; rm -f "$B"
 ```
 
-`<LOGIN>` as in step 1b: behind a site password the test must look at what
-someone with that password sees.
+`<host>` is the address in `url` without `https://` and without a path; a port
+stays. `<LOGIN>` as in step 1b: behind a site password the test must look at
+what someone with that password sees.
 
 Only `WRITTEN` followed by `PRIVATE` passes. `UNPROVEN` (a redirect, a login
 prompt, a server error, a broken-off or missing answer) is not a pass: find out why, then repeat.
