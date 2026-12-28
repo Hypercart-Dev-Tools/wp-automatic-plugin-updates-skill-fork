@@ -55,9 +55,12 @@ P1–P4 always. P5–P8, P8a included, only when WooCommerce is active (else
 ### P1 `http_status` — per URL from the site profile
 
 ```bash
-curl -q -s <LOGIN> -o /dev/null -D - -w '%{http_code} %{time_total}\n' -H 'Cache-Control: no-cache' "<URL>?cb=$(date +%s%N)" \
+{ curl -q -s <LOGIN> -o /dev/null -D - -w '%{http_code} %{time_total}\n' -H 'Cache-Control: no-cache' "<URL>?cb=$(date +%s%N)" || echo '000 INCOMPLETE'; } \
   | grep -iE '^[0-9]{3} |x-kinsta-cache|x-cache|x-litespeed-cache|cf-cache-status|^www-authenticate'
 ```
+
+`000 INCOMPLETE` → the page did not arrive in full: the probe saw nothing,
+whatever status stands above it.
 
 Confirm you get a cache MISS/BYPASS. **A green check on a cached page is
 worthless** — you'd be measuring the page from before the update.

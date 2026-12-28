@@ -26,9 +26,11 @@ Staging copies often do, before WordPress is reached:
 curl -q -s -o /dev/null -D - --max-time 30 <url> | grep -iE '^HTTP|^www-authenticate|^location'
 ```
 
+- No `HTTP` line at all → the site was not reached: this says nothing about a
+  password. Check the address and the connection, then repeat.
 - A redirect to another address of the same site (`https`, `www`) → repeat with
   that address first.
-- No `401` → skip the rest of this step; the site needs no `site_login`.
+- An answer without `401` → skip the rest of this step; the site needs no `site_login`.
 - `401` with `www-authenticate: Basic` → make the login file below.
 - `401` with anything else, or a redirect to a login page of another service →
   not supported. Stop and say so: every page measurement would see the login
