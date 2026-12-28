@@ -34,7 +34,7 @@ Optional keys under the site's entry in `~/.wp-plugin-updates/sites.yaml`
 | `github.labels` | Labels that mark a request issue. Default `[plugin-update]`. |
 | `github.hold_label` | Label that marks a hold. Default `update-hold`. |
 | `github.audience_confirmed` | Sorted list of GitHub logins the user has confirmed may see vulnerability data. Written by the preflight below, never by hand. |
-| `vulnerability_source` | `patchstack-app-api`, `patchstack-dashboard`, or absent (no screening). |
+| `vulnerability_source` | `patchstack-app-api`, `patchstack-dashboard`, `wpengine-portal`, or absent (no screening). |
 | `host_updater` | `wpengine-spm`, or absent. The host's own plugin updater, read from its portal in a signed-in browser (step 3c). Not a vulnerability source. |
 | `cadence_days` | Days between refreshes. Default `14`. |
 | `siblings` | Other sites in this config whose run results may be shown to the user during research (campaign.md step 6). Absent = none. |
@@ -200,7 +200,7 @@ updates. No matching by title, no guessing from prose.
 Also **shared** with the update run. Skip when `vulnerability_source` is
 absent, and say so in the issue ("Vulnerability screening: not configured").
 
-Both sources produce the same row per advisory:
+All sources produce the same row per advisory:
 
 | Field | Notes |
 |---|---|
@@ -317,6 +317,31 @@ to the provider; this skill never installs anything to make it so.
   computer: a scheduled refresh records `lookup failed`. Prefer 3a when it is
   available.
 
+### 3b2. Source: `wpengine-portal`
+
+For sites on WP Engine, also without a Patchstack account: the environment's
+**Plugins and themes** page
+(`https://my.wpengine.com/installs/<environment>/plugins_and_themes`). It marks
+components as "Security risk", with findings that link to Patchstack.
+
+- The rules of 3b hold: a session already signed in, read only, a scheduled
+  refresh records `lookup failed`. **Confirm the environment**: its domain must
+  equal the site's `url`.
+- Read every page of the Plugins tab and the Themes tab, and compare your row
+  count with the one shown. Record the time under "Last refreshed"; the data can
+  be a day old.
+- Per "Security risk": hover the label → **View details**. The panel gives
+  severity (word and score), Exploited, the version that fixes it ("No fix yet"
+  → unpatched) and the link. Close it again. Never click a checkbox, **Preview
+  updates**, **Activate** or a row's menu.
+- The word and the score can disagree ("Low", 9.8). Record both; either test of
+  "What counts" is enough. There is no "Critical" word on this page.
+- The list shows display names. The slug is in the Patchstack link; join on it,
+  and on name plus installed version for the rest. Ambiguous → `unknown`.
+- Not shown there: WordPress core and must-use plugins → `unknown`. "Up to date"
+  is not a finding and not proof: premium and customized plugins carry it too.
+  Offered versions come from step 1, never from this page.
+
 ---
 
 ## 3c. Host updater: `host_updater: wpengine-spm`
@@ -352,7 +377,7 @@ Extract:
 
 | Field | Notes |
 |---|---|
-| state | active · paused · no licence on this environment · `not shown` |
+| state | active · paused · no licence on this environment (an **Activate** button, and missing from Smart Plugin Manager's own list) · `not shown` |
 | next scheduled run | as displayed, with its time zone when shown |
 | last run | date and overall result |
 | managed or excluded, per component | joined to the step 1 inventory; the portal shows display names, so an ambiguous join is `unknown`, never a guess |

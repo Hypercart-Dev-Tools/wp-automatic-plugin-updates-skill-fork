@@ -52,6 +52,30 @@ printf 'machine %s login %s password %s\n' '<host>' "$U" "$P" > "$F" && chmod 60
 `NOT SAVED` → typed wrong, or the file cannot hold that password: then have a new
 one set at the host.
 
+**On WP Engine you can fill the file from the portal**, when the user asks for
+it, also to prepare browser testing. The rules of [browser.md](browser.md) apply,
+and the password never becomes visible to you:
+
+1. Open the environment → Advanced → Utilities → **Password protection**, and
+   confirm the environment's domain. Read whether the switch is on, and the user
+   name. Off → the site needs no login file.
+2. Never touch the switch or **Show**. No screenshot of this page, and do not
+   read the password field, with a script neither.
+3. Say that the clipboard will be overwritten and then emptied. On a yes, click
+   **Copy password** once.
+4. Run the block above yourself, with this in place of its second line (macOS;
+   on Linux `wl-paste` and `wl-copy --clear`):
+
+```bash
+U='<user name>'; P=$(pbpaste); pbcopy </dev/null
+```
+
+5. Run the test below. Not `200` → delete the file: the clipboard held something
+   else. The user then makes it by hand.
+
+While this protection is on, WP Engine keeps no page cache for the site. Results
+from such a staging copy say nothing about caching.
+
 From here on `<LOGIN>`, in every command of this skill, stands for
 
 ```

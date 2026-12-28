@@ -82,7 +82,7 @@ described everywhere else in this skill.
       labels: [plugin-update]        # issues that request an update
       hold_label: update-hold        # an open issue with this label is a hold
       # audience_confirmed: written by the preflight check, never by hand
-    vulnerability_source: patchstack-app-api   # or patchstack-dashboard
+    vulnerability_source: patchstack-app-api   # or patchstack-dashboard, wpengine-portal
     host_updater: wpengine-spm       # optional: WP Engine Smart Plugin Manager, read from its portal
     cadence_days: 14
     siblings: [othersite]            # optional: sites in this file whose run results you want to see

@@ -1,8 +1,8 @@
 # Browser — the user's own Chrome
 
-Three steps of this skill can read or click in a web portal the user is signed
+A few steps of this skill can read or click in a web portal the user is signed
 in to: the WP Engine backup (update-run.md 0.3), Smart Plugin Manager
-(priority-plan.md 3c) and the Patchstack dashboard (priority-plan.md 3b). None
+(priority-plan.md 3c) and the security findings (priority-plan.md 3b and 3b2). None
 of them needs a browser: without one, the user does or reads it, or the plan
 says it was not read. Load this file when the user wants the browser route.
 
@@ -48,7 +48,8 @@ debugging off again.
 - Only the user signs in. Never type, ask for or store a password or a
   two-factor code, and never use a sign-in form, also when the browser would
   fill it in. Signed out → what the calling step says for that.
-- Never read or copy cookies, stored data or saved passwords.
+- Never read or copy cookies, stored data or passwords. The one exception is the
+  staging password in setup.md 1b, copied without being shown.
 - Stay on the portal the step names, and on the environment that matches the
   site's `url`. Check the address before every click. Click only what that step
   allows; everything else is read only.
@@ -58,7 +59,19 @@ debugging off again.
 - No screenshot of a portal page goes into an issue or a report. It can show
   other sites, names and addresses.
 - Unattended (a scheduled refresh): use no browser. Record `lookup failed` for
-  the dashboard and `host updater: not read` for Smart Plugin Manager.
+  the security findings and `host updater: not read` for Smart Plugin Manager.
+
+## Browser testing of a site behind a password
+
+Only when the user asks for it. The hard rules hold here too: no real order, no
+email.
+
+- **In the user's Chrome**: the user signs in once at Chrome's own prompt. Chrome
+  remembers it until it is closed. Never put the login in an address
+  (`https://user:password@…`).
+- **With a separate test tool** such as Playwright: its script reads the login
+  file (setup.md 1b) by itself and sends the login to that host only. Never pass
+  it as an argument, print it or write it into the script.
 
 ## When it does not connect
 
@@ -70,6 +83,8 @@ debugging off again.
 
 Two attempts, then do what the calling step says when there is no browser.
 
-**First use.** Both extensions were tried on a public page only, not on a portal;
-remote control was tried with a test profile only. The first time, have the user
-watch, and compare what you report with the page.
+**First use.** The Claude extension has read Smart Plugin Manager's list, the
+plugin list and the password page of a real WP Engine account. Clicking there
+(**Create backup**, **Copy password**) was not tried, nor was Patchstack's own
+dashboard; remote control was tried with a test profile only. The first time,
+have the user watch, and compare what you report with the page.

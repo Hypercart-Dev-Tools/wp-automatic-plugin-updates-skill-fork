@@ -139,7 +139,8 @@ like the original.
 A staging copy that asks for a user name and password can be connected too. You
 type the login once, in your own terminal, into a file on your own computer. The
 agent uses that file to load the site's pages; it does not ask for the password
-in the conversation, and the login goes to that one site only. Everyone who
+in the conversation, and the login goes to that one site only. On WP Engine it
+can also copy the password from the portal into that file without showing it. Everyone who
 updates the site makes their own file. Only the usual browser prompt is
 supported ("basic authentication"), not a login page of another service.
 
@@ -185,8 +186,9 @@ second, separate setting. For a site that has opted in, this fork adds:
 - **Vulnerability screening, if you set a source.** Installed plugins,
   themes and core are checked against the monitoring account the site is
   already connected to — Patchstack's App API with a read-only key, or its
-  dashboard in a browser you are signed in to (not in a scheduled
-  refresh: that needs you at the computer). It runs with each plan refresh and
+  dashboard in a browser you are signed in to. On WP Engine the portal's own
+  "Plugins and themes" page works too. Reading in a browser needs you at the
+  computer, so not in a scheduled refresh. It runs with each plan refresh and
   again at the start of each update run. Among the updates that
   are free to move, one that fixes a critical or known-exploited finding
   goes before requested updates, and those before routine ones. The existing
