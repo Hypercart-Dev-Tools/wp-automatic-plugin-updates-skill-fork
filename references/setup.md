@@ -18,6 +18,62 @@ Ask (in one short message) for:
 - Whether they already use SSH for this site ("do you type `ssh something`
   in a terminal for this site, or use an app like Termius?").
 
+## 1b. Does the site itself ask for a password?
+
+Staging copies often do, before WordPress is reached:
+
+```bash
+curl -q -sI --max-time 30 <url> | grep -iE '^HTTP|^www-authenticate|^location'
+```
+
+- A redirect to another address of the same site (`https`, `www`) → repeat with
+  that address first.
+- No `401` → skip the rest of this step; the site needs no `site_login`.
+- `401` with `www-authenticate: Basic` → make the login file below.
+- `401` with anything else, or a redirect to a login page of another service →
+  not supported. Stop and say so: every page measurement would see the login
+  page. Do not suggest removing the protection. A staging copy often holds real
+  customer data.
+
+**The login file.** It stays on this computer. The user makes it in their **own
+terminal**, not through you: neither the user name nor the password belongs in
+this conversation. Give them this block with `<host>` (the address without
+`https://` and without a path) and `<sitename>` filled in:
+
+```bash
+( umask 077; F=~/.wp-plugin-updates/<sitename>.netrc; mkdir -p ~/.wp-plugin-updates
+printf 'User name: '; IFS= read -r U; printf 'Password (not shown): '; IFS= read -rs P; echo
+case "$U$P" in *[[:space:]\"\\]*) echo "NOT SAVED: contains a space, a quote or a backslash"; exit;; esac
+[ -n "$U" ] && [ -n "$P" ] || { echo "NOT SAVED: empty"; exit; }
+printf 'machine %s login %s password %s\n' '<host>' "$U" "$P" > "$F" && chmod 600 "$F" && echo SAVED )
+```
+
+`NOT SAVED: contains …` → the file cannot hold that password; have a new one set
+at the host.
+
+From here on `<LOGIN>`, in every command of this skill, stands for
+
+```
+--proto '=https' --netrc-file ~/.wp-plugin-updates/<sitename>.netrc
+```
+
+on a site with `site_login`, and for nothing at all on any other site. It sends
+the login to that one host only and never over plain `http`, so `url` must start
+with `https://`. Use it for **every** request to the site's own pages, also when
+a command does not show it, and for no other address. Never add `-v`, `--trace`
+or `-L` to such a request: the first two print the login. Never copy the file to
+the server. Test it:
+
+```bash
+curl -q -s -o /dev/null --max-time 30 -w '%{http_code}\n' <LOGIN> <url>
+```
+
+`401` → the file is missing, names a different host, or holds a wrong user name
+or password: the user makes it again. `000` → no connection, or `url` is not
+`https`. Any other code: the login works; write `site_login` to the entry in step 8. Every computer that
+updates this site needs its own file. When the site is removed from the config,
+or the password changes, the user deletes the file or makes it again.
+
 ## 2. Establish SSH access
 
 Try the cheapest path first:
@@ -206,10 +262,13 @@ The test uses its own directory with one readable file, never the workdir:
 ```bash
 N=check$RANDOM$RANDOM; T=token$(date +%s)$RANDOM; B=$(mktemp)
 ssh <alias> "cd <wproot>/_wpeprivate && mkdir $N && chmod 755 $N && echo $T > $N/probe.txt && chmod 644 $N/probe.txt && echo WRITTEN"
-CODE=$(curl -q -s --max-time 30 -o "$B" -w '%{http_code}' "https://<host>/_wpeprivate/$N/probe.txt") || CODE="incomplete $CODE"
+CODE=$(curl -q -s <LOGIN> --max-time 30 -o "$B" -w '%{http_code}' "https://<host>/_wpeprivate/$N/probe.txt") || CODE="incomplete $CODE"
 grep -q "$T" "$B"; case "$?:$CODE" in 0:*) echo EXPOSED;; 1:403|1:404) echo PRIVATE;; *) echo "UNPROVEN $CODE";; esac
 ssh <alias> "cd <wproot>/_wpeprivate && rm -f $N/probe.txt && rmdir $N"; rm -f "$B"
 ```
+
+`<LOGIN>` as in step 1b: behind a site password the test must look at what
+someone with that password sees.
 
 Only `WRITTEN` followed by `PRIVATE` passes. `UNPROVEN` (a redirect, a login
 prompt, a server error, a broken-off or missing answer) is not a pass: find out why, then repeat.

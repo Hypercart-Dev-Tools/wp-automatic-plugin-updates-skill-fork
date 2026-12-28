@@ -71,6 +71,11 @@ mandatory `<?php` opening tag (eval-file does an include).
 - `wp --context=admin` fatals inside WooCommerce Admin on a healthy site —
   known limitation; only a *changed* outcome versus baseline is an alarm
   (probes.md P4).
+- Every page answers `401` while the site opens fine for the user — the site has
+  its own password, as staging copies do, and the browser remembers it. Set up
+  `site_login` (setup.md 1b).
+- The agent cannot reach the Chrome window — browser.md, "When it does not
+  connect".
 - A probe suddenly all-green after an update that should have changed output —
   check you're not measuring a cached page (P1's MISS/BYPASS check) and that
   caches were flushed before measuring.

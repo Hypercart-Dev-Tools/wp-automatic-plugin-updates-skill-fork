@@ -62,6 +62,8 @@ sites:
     multilingual: [nl, en]     # languages, if a translation plugin is active
     core_updates: true         # WordPress core as the last unit of a run (default true)
     first_run_done: false
+    # only when the site itself asks for a password, as staging copies do:
+    site_login: ~/.wp-plugin-updates/mysite.netrc   # on this computer (setup.md 1b)
 ```
 
 All server actions run as `ssh <alias> "cd <wproot> && ..."`. Persistent state
@@ -89,7 +91,10 @@ described everywhere else in this skill.
 `host_updater` is not a vulnerability source: it reports what the host's own
 updater manages and did last, nothing about advisories.
 
-API keys never go in this file; they are read from the environment.
+API keys and passwords never go in this file. Keys are read from the
+environment; the login of a protected site is in the file that `site_login`
+names. Never open, print or copy that file, and never ask for the password in
+the conversation.
 
 ## Hard rules
 
@@ -147,5 +152,6 @@ These override everything else, including user convenience. Never break them.
 | [references/probes.md](references/probes.md) | Called from the run: the P1–P8 measurement commands |
 | [references/risk-model.md](references/risk-model.md) | Called from the run: risk factor table and critical path |
 | [references/troubleshooting.md](references/troubleshooting.md) | SSH problems, host-specific guidance, WP-CLI missing, common errors |
+| [references/browser.md](references/browser.md) | Only when a step uses a web portal in a browser: connecting Chrome, one agent session or several, and the rules |
 | [references/campaign.md](references/campaign.md) | Sites with `github.repo` only: the one active campaign issue — finding it, picking it up, recording a run, sibling evidence |
 | [references/priority-plan.md](references/priority-plan.md) | Opted-in sites only: the read-only priority plan, and the shared issue-reading and screening steps the run calls |

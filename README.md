@@ -126,12 +126,22 @@ respect the holds your team has filed. See
 
 ## Changed for every site
 
-This fork changes four things for every site: records that survive on WP
+This fork changes five things for every site: records that survive on WP
 Engine, a date on which a waitlisted update is looked at again, a check for
-block-based checkouts, and a database backup made with your host and confirmed
-before anything is updated, instead of a dump written to the server.
-Apart from these four, a site that does not opt in to the features below works
+block-based checkouts, a database backup made with your host and confirmed
+before anything is updated, instead of a dump written to the server, and a page
+that only shows a password prompt no longer counts as measured.
+Apart from these five, a site that does not opt in to the features below works
 like the original.
+
+## Staging sites behind a password
+
+A staging copy that asks for a user name and password can be connected too. You
+type the login once, in your own terminal, into a file on your own computer. The
+agent uses that file to load the site's pages; it does not ask for the password
+in the conversation, and the login goes to that one site only. Everyone who
+updates the site makes their own file. Only the usual browser prompt is
+supported ("basic authentication"), not a login page of another service.
 
 ## What this fork adds
 
@@ -222,6 +232,11 @@ of its coverage as unknown.
   your machine and a private GitHub repository for the site. Vulnerability
   screening is optional on top of that, and needs a Patchstack account that
   already monitors the site.
+- Only when you want the agent to read or click in a portal you are signed in to
+  (WP Engine, Patchstack): Chrome 144 or newer and Node.js 22. The agent gets a
+  separate Chrome window with its own profile, not your everyday one. You sign in
+  yourself, and Chrome asks you to allow each agent session. See
+  [references/browser.md](references/browser.md).
 
 ## Install
 

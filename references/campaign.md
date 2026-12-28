@@ -194,7 +194,8 @@ Unattended: never change it.
 
 1. Your own access: SSH to the server, and the site's repository on GitHub.
 2. The site in your config. A colleague can send their entry, it holds no
-   secrets; or run setup (setup.md), which finds the existing campaign instead
+   secrets; for a site with `site_login` you make your own login file (setup.md
+   1b). Or run setup (setup.md), which finds the existing campaign instead
    of starting a new one. Use the **same `workdir`** as your colleague: ask
    for it, or look on the server for the `history.jsonl` of this site. Take
    `first_run_done` from that history and confirm it with the user: a real

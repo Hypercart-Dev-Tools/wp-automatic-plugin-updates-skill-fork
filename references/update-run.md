@@ -179,7 +179,8 @@ the host now, so that it can run while you do the research:
   afterwards: the menu next to that backup → **Prepare ZIP** (a partial backup
   with only "Entire database" is enough) → **Download ZIP**.
 - **WP Engine, by you in the browser**: offer this when the user has a browser
-  session open that is **already signed in** to the portal. Rules below.
+  session open that is **already signed in** to the portal, or wants to connect
+  one ([browser.md](browser.md)). Rules there and below.
 - **Any other host**: the user makes it, with the host's own backup function or
   the way they always do it.
 

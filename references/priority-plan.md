@@ -302,7 +302,8 @@ completeness.
 Fallback for accounts without API access. The site must already be connected
 to the provider; this skill never installs anything to make it so.
 
-- Use a browser session the user has **already signed in**. Signed out, or
+- Use a browser session the user has **already signed in**; how to connect one,
+  and the rules for every browser: [browser.md](browser.md). Signed out, or
   any challenge → stop screening, coverage `lookup failed`, carry on with the
   rest of the plan.
 - **Read only.** Navigate and read. Never click anything that changes state:
@@ -331,7 +332,8 @@ With `host_updater` set and no `vulnerability_source`, screening is still
 "not configured". What it adds is the second updater's own record: what it
 manages, what it did last, and when it runs next.
 
-Read it from the hosting portal, under the same browser rules as 3b:
+Read it from the hosting portal, under the same browser rules as 3b
+([browser.md](browser.md) included):
 
 - Use a browser session the user has **already signed in**. No browser
   available, signed out, or any challenge → stop reading, record
