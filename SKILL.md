@@ -51,7 +51,7 @@ sites:
     url: https://example.com
     wproot: ~/public           # WordPress root on the server
     logpath: ~/logs/error.log  # PHP error log; omit if none accessible
-    workdir: ~/private/plugin-updates   # OUTSIDE the webroot
+    workdir: ~/private/plugin-updates   # OUTSIDE the webroot (WP Engine: setup.md step 6)
     maxrisk: 6                 # risk score above this ⇒ waitlist
     wp: wp                     # WP-CLI command; full path if not in PATH
     woocommerce: true          # detected during setup
@@ -92,7 +92,10 @@ These override everything else, including user convenience. Never break them.
    linked group that can only move together, or WordPress core. Otherwise you
    cannot know what broke the site.
 2. **Never leave a file in the webroot.** No `.bak`, `.tmp`, `.new`, no zips,
-   no copies in `wp-content/uploads`. Everything goes to the workdir.
+   no copies in `wp-content/uploads`. Everything goes to the workdir. The one
+   workdir allowed inside the site root is WP Engine's
+   `_wpeprivate/plugin-updates`, and only after setup proved that it is not
+   reachable from the web (setup.md, step 6).
 3. **Never place a real order.** It fires payment, invoice numbers, and
    fulfilment.
 4. **Never send email from a test.**
@@ -101,9 +104,12 @@ These override everything else, including user convenience. Never break them.
 6. **Never update a plugin that runs a database migration.** Waitlist it,
    even when the rest of the risk is low. The single exception is WordPress
    core's own `wp core update-db`, run explicitly inside the core unit
-   (update-run.md, phase 3) after a fresh dump. No plugin gets that exception.
+   (update-run.md, phase 3) after a database backup made today
+   is confirmed. No plugin gets that exception.
 7. **Never delete an old plugin snapshot at the end of a run.** It is the only
    rollback, and premium plugins often cannot be re-downloaded. Keep ≥ 30 days.
+   The procedure makes no database dump: a backup is made with the host and
+   confirmed before the first update (update-run.md 0.3).
 8. **No AI or tool references in anything a client might see.** The final
    report is written in neutral professional language so the user can forward
    it as their own work.

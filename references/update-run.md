@@ -11,11 +11,16 @@ apply throughout and override everything here.
 
 **Dry run:** when the user chose a dry run (`DRYRUN=true` — always offer it if
 `first_run_done` is false), do everything below *except* the actual update
-commands. Say so in the plan and the report.
+commands. Say so in the plan and the report. In the loop, each unit gets its
+snapshot and the check of it, the measurement (steps 3 and 4) and a `dryrun`
+history line. Nothing was installed, so steps 2b, 5 and 6 do not apply: **a
+dry run never rolls back**, retries or touches the waitlist. A difference
+between two measurements is something to report.
 
 Persistent files on the server (the system's memory between runs):
 
 ```
+<workdir>/site              # the address of the install these records belong to
 <workdir>/waitlist.json     # plugins a human must judge, with reasons
 <workdir>/history.jsonl     # one line per plugin per run: what, when, outcome
 <workdir>/<RUNID>/          # snapshots + baselines of this run
@@ -48,8 +53,58 @@ Stop and report if:
 - WordPress doesn't respond or already throws fatals
 - a run already seems active (`<workdir>/.lock` exists)
 
-Set a lock: `ssh <alias> "mkdir -p <workdir> && touch <workdir>/.lock"`.
-Remove it at the end of the run — also when aborting.
+**Are these this site's records?** Read before you write anything:
+
+```bash
+case '<workdir>' in *//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
+ssh <alias> 'bash -s' <<'SH'
+W=<workdir>; P=$W
+while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
+A=$(cd "$P" 2>/dev/null && pwd -P); R=$(cd <wproot> 2>/dev/null && pwd -P); T=$R
+[ -n "$A" ] && [ -n "$R" ] || { echo "LOCATION UNKNOWN"; exit; }
+[ -f "$R/../index.php" ] && T=$(cd "$R/.." && pwd -P)
+case "$A${W#"$P"}" in "$R/_wpeprivate/plugin-updates") echo "LOCATION WPE-PRIVATE";; "$T"|"$T"/*) echo "LOCATION IN SITE";; *) echo "LOCATION OK";; esac
+SH
+ssh -o ControlPath=none <alias> "cd <wproot> && echo home=\$(wp option get home 2>/dev/null); echo site=\$(cat <workdir>/site 2>/dev/null); echo lock=\$(cat <workdir>/.lock 2>/dev/null); ls <workdir>/history.jsonl <workdir>/waitlist.json <workdir>/.lock 2>/dev/null"
+```
+
+- `WORKDIR UNSAFE` → stop, and correct the path in the config first (setup.md
+  6b). It can point to a different place in different commands.
+- Only `LOCATION OK`, or on WP Engine `LOCATION WPE-PRIVATE`, passes. Anything
+  else → stop before any other command that uses the workdir: a link leads the
+  records into the website, or the place cannot be determined (setup.md 6b).
+- `site` empty (set up before this file existed) → confirm with the user that
+  the records are this site's. Write it as in setup.md 6e, once the lock below
+  is yours.
+- `site` names another address (scheme and trailing slash aside) → stop and
+  ask, as in setup.md 6a: the same install under a new address keeps its
+  records, a different site never uses them.
+- `first_run_done: true` but no `history.jsonl` → ask. The records may be
+  lost, the workdir may be wrong, or the first run had nothing to do.
+- A lock is there → show who set it and when. It can be a colleague at work
+  or a run that broke off. Never remove it without a yes; after a broken run,
+  look first at what its `<RUNID>` directory and the history say was done.
+
+**Set the lock, and prove it survives** in a second connection:
+
+```bash
+ssh -o ControlPath=none <alias> "umask 077; W=<workdir>; [ ! -L \"\${W%/}\" ] && mkdir -p <workdir> && chmod 700 <workdir> && (set -C; echo '<RUNID> <name of the person>' > <workdir>/.lock) && echo LOCKED"
+ssh -o ControlPath=none <alias> "cat <workdir>/.lock 2>/dev/null || echo LOST"
+```
+
+Only `LOCKED`, followed by your own RUNID and name, is a pass. `LOST` → stop:
+this host discards the workdir between sessions, so no snapshot would survive
+either (setup.md, step 6). No `LOCKED`, or another RUNID or name → someone
+else holds the lock: stop. Remove **your own** lock at the end of the run,
+also when aborting; never one you did not set.
+
+Then create this run's own directory. A dry run needs it too:
+
+```bash
+ssh <alias> "umask 077; mkdir <workdir>/<RUNID> && echo CREATED"
+```
+
+No `CREATED` → it already exists, or cannot be made: stop.
 
 ### 0.2 Disable host-side auto-updates
 
@@ -113,19 +168,57 @@ P8, P11, extras) — CLI probes are unaffected and can run meanwhile. Say in
 the report that each update carries this visitor-facing window; it is a
 host property, not something the procedure adds.
 
-### 0.3 One DB dump as a safety net
+### 0.3 A database backup, made with the host
 
-Once per run, not per plugin:
+The procedure never exports the database: a dump holds customer data, and the
+host already has a safe place for it. For a real run, have a backup made with
+the host now, so that it can run while you do the research:
 
-```bash
-ssh <alias> "cd <wproot> && mkdir -p <workdir>/<RUNID> && wp db export <workdir>/<RUNID>/db-before.sql --add-drop-table 2>/dev/null && gzip <workdir>/<RUNID>/db-before.sql && ls -lh <workdir>/<RUNID>/"
-```
+- **WP Engine, by the user**: User Portal → the environment → Backups →
+  **Create backup**. The backup point is enough. For a copy of their own,
+  afterwards: the menu next to that backup → **Prepare ZIP** (a partial backup
+  with only "Entire database" is enough) → **Download ZIP**.
+- **WP Engine, by you in the browser**: offer this when the user has a browser
+  session open that is **already signed in** to the portal. Rules below.
+- **Any other host**: the user makes it, with the host's own backup function or
+  the way they always do it.
 
-You never restore this automatically (hard rule 5). It exists for a human.
+**In the browser** you click for the user, so:
 
-**Dry-run exception:** a dry run changes nothing, so a dump from earlier today
-(another RUNID directory) is still valid — reuse it and note which one in the
-report. For a real run, always make a fresh dump.
+1. Ask first, in this run, naming the site, and ask which address gets the
+   notification (the form requires one). No yes → the user makes the backup.
+2. **Confirm the environment.** The portal lists every environment on the
+   account. The environment's domain must equal the site's `url`. No certain
+   match → do not click.
+3. The only thing you may change is **Create backup**: its description
+   (`Before updates <YYYY-MM-DD HH:MM>`, nothing else), the address from step 1,
+   then **Create**, once. Look at the list first: the description must not be in
+   it yet. If it is, wait a minute and use the new time. Never open the menu
+   next to a backup: **Restore** is in it, and it overwrites the live site.
+4. The button is disabled while another backup runs: wait for that one, then
+   make your own. Not sure whether your click worked → look for your
+   description in the list and the status; never click a second time blind.
+5. It is finished when the status says "Backup complete" **and** one new backup
+   with your description, which was not there before the click, is in the list.
+   An unchanged list means no backup was made, whatever the status says. In any
+   doubt that it is yours, the user makes one. Show the user the environment, the
+   description and the time as displayed. That is the confirmation; WP Engine's
+   backup points include the database.
+
+No browser, signed out, any challenge, an error, a page that looks different →
+stop clicking and ask the user to make it. This route has not been tried on a
+real portal yet: on first use, have the user compare what you report with the
+portal before you count it as confirmed. Then record the date as a comment in
+the site's entry (`# portal backup validated: <date>`).
+
+**No confirmation, no update.** Before phase 3 the backup must be finished,
+include the database, and have been made today, for this run: the user said so
+with the time, or you read it in the portal as above. Put the time in the
+report. A downloaded copy stays with the user: never on the server, in an issue
+or in this conversation.
+
+You never restore it (hard rule 5). It exists for a human. A dry run changes
+nothing and does not need one.
 
 ### 0.4 Build the site profile
 
@@ -221,9 +314,26 @@ needs a **commercial** action (activate or renew a license), not a technical
 one. If a known vulnerability is open on such a plugin, say so prominently:
 that's a security deadline, not an admin chore.
 
-Read `<workdir>/waitlist.json` and **exclude everything on it**, reporting
-per skipped plugin the date and reason. This is the memory that stops you
-hitting the same wall every run.
+Read `<workdir>/waitlist.json`. This is the memory that stops you hitting the
+same wall every run; the re-check date stops it from shelving an update for
+good. Sort every entry:
+
+| Entry | In this run |
+|---|---|
+| **Not due** | **Still blocked.** Excluded; report the date and reason. |
+| **Due**: its `recheck` date is today or earlier, or a version newer than its target is offered, or it has no `recheck` date | Research and score it again like any other plugin (1.2, 1.3), with today's target. A core entry waits for its offer in 1.1b, then 1.2b. |
+| **Due, but no newer version, and this version was rolled back or flagged here** | **Still blocked.** The version has not changed, so a new score proves nothing. Show it to the user with what was observed. Only a newer version makes it a candidate. |
+
+A due entry that no hard rule stops, that has a package and scores at or
+under `maxrisk`, is a normal candidate: it goes through the plan gate and the
+loop like the rest. Any other due entry is **still blocked**. From here on,
+"still blocked" means: not due, or re-checked and still not allowed. Each
+member of a linked group keeps its own date; one blocked member keeps the
+whole group out (1.5).
+
+Write to the file only in a real run, and only after the yes in 1.6: new
+entries, a new `recheck` date for an entry that stays blocked after its
+re-check, and removal once the update landed (`ok`, step 6b of phase 3). A dry run, or a plan the user declines, leaves it as it was.
 
 **If the site has `github.repo` configured**, also read the site's holds and
 requests now, live, with the shared procedure in
@@ -391,7 +501,8 @@ is what you'd get after the plugin unit, not what runs under core today.
 `readme.txt` and the `no_update` entries describe the installed version.
 Score against what will actually be installed when core runs: plugins that
 update earlier in this run count with their new declaration (the `response`
-value), waitlisted or license-blocked ones with the installed one.
+value); ones that are still blocked (1.1) or license-blocked count with the
+installed one.
 
 `BEHIND` by more than one feature release on a critical-path plugin is a
 counted factor (risk-model.md); one release behind is a readme's normal lag.
@@ -445,31 +556,33 @@ the base), then the add-on. Measure only after the last member.
 > lower bound), fine. If you can't establish that, treat the group as elevated
 > risk and schedule it in a quiet window.
 
-**If the site has `github.repo` configured**, apply the holds from 1.1 here,
-now that groups are known. The exclusions for this run are the **union** of
-open GitHub holds and `waitlist.json`. A hold or waitlist entry on one member
-excludes its whole linked group — updating the rest alone is the untested
-combination this section exists to prevent. A hold never writes a waitlist
-entry, and closing an issue never clears one. Inactive plugins and themes are
-never units, whatever a request or an advisory says.
+**Apply the exclusions here**, now that groups are known: everything still
+blocked (1.1); everything this run itself puts on the waitlist (no package, a
+migration, WooCommerce, a score over `maxrisk`); and on a site with
+`github.repo` also every open GitHub hold. The lists are added together. One excluded member excludes its whole
+linked group — updating the rest alone is the untested combination this
+section exists to prevent. A hold never writes a waitlist entry, and closing
+an issue never clears one. Inactive plugins and themes are never units,
+whatever a request or an advisory says.
 
-### 1.5b Re-check core after holds (opted-in sites only)
+### 1.5b Re-check core after exclusions
 
-**If the site has `github.repo` configured** and 1.5 removed any plugin
-unit from this run — by a hold, or by the group rule pulling a member out
-because its partner is held or waitlisted: re-evaluate the core unit against the plugin versions that will
-actually be installed in this run (1.2b: held plugins now count with their
-*installed* compatibility declaration, like waitlisted ones). A removed
-compatibility update can raise the core score past `maxrisk`; if it does,
-core is waitlisted like any other unit. Sites without `github.repo` skip
-this step.
+On every site: if 1.5 removed any plugin unit from this run — because it is
+blocked or held, or by the group rule pulling a member out because its
+partner is — re-evaluate the core unit against the plugin versions that will
+actually be installed in this run (1.2b: excluded plugins count with their
+*installed* compatibility declaration). A removed compatibility update can
+raise the core score past `maxrisk`; if it does, core is waitlisted like any
+other unit.
 
 ### 1.6 The plan — the human gate
 
 Show the user the plan: order, per-plugin score with counted factors, the
 channel, the core unit (target, type, score with factors — or why there is
-none), and what goes to the waitlist with reasons. **Wait for explicit
-approval before changing anything.** This gate is never skipped, not even on
+none), and what goes to the waitlist with reasons and re-check dates. List
+re-checked entries separately: the old reason, and why they may move now or
+stay blocked. Say whether the database backup (0.3) is confirmed; without it
+nothing is updated. **Wait for explicit approval before changing anything.** This gate is never skipped, not even on
 a repeat run.
 
 **If the site has `github.repo` configured**, the plan also shows: every
@@ -501,7 +614,16 @@ Per unit, in the order from 1.4:
 ssh <alias> "cp -a <wproot>/wp-content/plugins/<slug> <workdir>/<RUNID>/<slug>@<old-version>"
 ```
 
-Verify the copy is complete (compare file counts). Never in the webroot.
+Verify the copy in a **new connection**, by content:
+
+```bash
+ssh -o ControlPath=none <alias> "find <workdir>/<RUNID>/<slug>@<old-version> -type l | grep . || { diff -rq <wproot>/wp-content/plugins/<slug> <workdir>/<RUNID>/<slug>@<old-version> && echo SNAPSHOT_OK; }"
+```
+
+No `SNAPSHOT_OK` → no update. A path without it is a link: the copy would
+still depend on the live files, so waitlist the plugin for a person. If the
+plugin only rewrote its own cache or log files meanwhile, delete this copy,
+then copy and compare once more. Never in the webroot.
 
 **2. Update — two regimes, by channel (from 1.1)**
 
@@ -530,7 +652,7 @@ ssh <alias> "cd <wproot> && wp plugin update <slug> 2>/dev/null"
 ```
 
 Save the **complete output** of the update command (stdout and stderr) in the
-run directory — you need it in step 2b. Dry run: skip this step, do the rest.
+run directory — you need it in step 2b. Dry run: skip steps 2 and 2b.
 
 **2b. Did the update actually land?**
 
@@ -542,7 +664,7 @@ opposite actions:
 
 | Kind | Recognition | Action |
 |---|---|---|
-| **A. Nothing happened** | old version still runs, plugin dir intact | do **not** roll back (nothing to roll back), waitlist, next unit |
+| **A. Nothing happened** | old version still runs, plugin dir intact | do **not** roll back this plugin (nothing to roll back), waitlist, next unit. Other members of its linked group already landed → roll **those** back (6a) and compare with the baseline: the group moves together or not at all (1.5) |
 | **B. Stranded halfway** | dir missing, empty, missing files, or plugin gone from the list | **roll back immediately** from the snapshot, then waitlist |
 
 When unsure, compare the directory's file count against the snapshot:
@@ -615,7 +737,8 @@ Then run the probe set **again** — after the settle time, the rollback is a
 file swap too — and compare with the original baseline. If it doesn't
 match, your rollback didn't work: **stop the entire run, call the human**. Waitlist the plugin with the observed diff as the reason.
 
-**6b. On success** — write the history line and continue.
+**6b. On success** — write the history line, remove the plugin's entry from
+`waitlist.json` if it had one, and continue.
 
 **7. Never** clean up the snapshot directory at the end. It stays ≥ 30 days
 (hard rule 7).
@@ -651,16 +774,26 @@ exactly the field your risk model depends on.
 Same loop, different steps 1, 2, 2b and 6a. Skip the unit entirely when the
 site config has `core_updates: false` or 1.1b offered nothing.
 
-**0. Fresh dump and preconditions.** The run's dump predates every plugin
-unit; core gets its own:
+**0. Did the plan hold?** Core was scored on the plugin versions this run was
+going to install. If any planned plugin update did not land or was rolled
+back, repeat the compatibility check of 1.2b with what is installed now and
+score core again:
+
+- over `maxrisk` → waitlist core and skip the unit
+- different score, still at or under `maxrisk` → show it and ask for a new
+  yes, as in 1.6
+- same score → continue
+
+**Preconditions:**
 
 ```bash
-ssh <alias> "cd <wproot> && wp db export <workdir>/<RUNID>/db-before-core.sql --add-drop-table 2>/dev/null && gzip <workdir>/<RUNID>/db-before-core.sql && ls -lh <workdir>/<RUNID>/db-before-core.sql.gz"
 ssh <alias> "cd <wproot> && wp core check-update --format=csv 2>/dev/null; wp core verify-checksums 2>&1 | tail -20"
 ```
 
-All three must hold, else waitlist as blocked and skip the unit:
+All of these must hold, else waitlist as blocked and skip the unit:
 
+- real run only: today's database backup is confirmed (0.3); core is the one
+  unit that changes the database. A dry run needs no backup
 - the target from 1.1b is still the newest offered version (same binding
   rule as plugins — keep this window short)
 - `verify-checksums` reports no `File doesn't verify against checksum`. A
@@ -672,13 +805,13 @@ All three must hold, else waitlist as blocked and skip the unit:
 **1. Snapshot the core files** — everything the update touches, nothing else:
 
 ```bash
-ssh <alias> "SNAP=<workdir>/<RUNID>/wordpress-core@<old-version> && mkdir -p \$SNAP && cd <wproot> && cp -a wp-admin wp-includes \$SNAP/ && cp -a index.php wp-*.php xmlrpc.php license.txt readme.html \$SNAP/ 2>/dev/null; rm -f \$SNAP/wp-config.php; echo snapshot=\$(find \$SNAP -type f | wc -l) live=\$(find wp-admin wp-includes -type f | wc -l)"
+ssh <alias> "SNAP=<workdir>/<RUNID>/wordpress-core@<old-version> && mkdir -p \$SNAP && cd <wproot> && cp -a wp-admin wp-includes \$SNAP/ && for f in index.php wp-*.php xmlrpc.php license.txt readme.html; do [ \$f = wp-config.php ] || cp -a \$f \$SNAP/ 2>/dev/null; done"
+ssh -o ControlPath=none <alias> "SNAP=<workdir>/<RUNID>/wordpress-core@<old-version>; cd <wproot> && ok=1; [ ! -e \$SNAP/wp-config.php ] || ok=0; find \$SNAP -type l | grep . && ok=0; for d in wp-admin wp-includes; do diff -rq \$d \$SNAP/\$d || ok=0; done; for f in index.php wp-*.php xmlrpc.php license.txt readme.html; do [ -e \$f ] && [ \$f != wp-config.php ] || continue; cmp -s \$f \$SNAP/\$f || { echo MISSING \$f; ok=0; }; done; [ \"\$ok\" = 1 ] && echo SNAPSHOT_OK"
 ```
 
 `wp-content` and `wp-config.php` are never in the snapshot: the update does
-not touch them and a rollback must never overwrite them. The two counts
-should be close (the live count lacks the root files); a snapshot far
-smaller than the live tree is incomplete — stop.
+not touch them and a rollback must never overwrite them. The second command
+runs in a new connection and compares by content. No `SNAPSHOT_OK` → stop.
 
 **2. Update — pinned, in the site's package language:**
 
@@ -692,7 +825,8 @@ pins the researched target; `--locale` keeps the localized package (without
 it WordPress downloads `en_US` over a localized install). `update-db` is
 hard rule 6's one exception: run it explicitly, here, never deferred to
 "the first admin visit" — that leaves a half-updated site that finishes
-its upgrade under a visitor instead of under you. Dry run: skip all three.
+its upgrade under a visitor instead of under you. Dry run: skip all three,
+and 2b.
 
 **2b. Did it land?** — P9 and P10 from probes.md, plus the upgrade
 directory:
@@ -724,7 +858,9 @@ ssh <alias> "SNAP=<workdir>/<RUNID>/wordpress-core@<old-version> && cd <wproot> 
 Fallback when the snapshot is unusable: `wp core update --version=<old>
 --locale=<package-language> --force` — a fresh download from wordpress.org,
 which needs the network and is exactly why the snapshot exists. Then the
-full probe set against the baseline, as for plugins.
+full probe set against the baseline, as for plugins. Then waitlist
+`wordpress-core` with this target, what was observed and a `recheck` date, so
+that the next run does not offer the same version again.
 
 **The database stays where it is** (hard rule 5). After a rollback the
 option `db_version` is higher than the old code expects. That is harmless:
@@ -733,7 +869,8 @@ reset by the next `wp core update-db` or admin load. Schema additions from
 the newer version stay in place, unused. Say so in the report, so nobody
 "repairs" it with a database restore.
 
-**6b. On success** — history line with `"slug":"wordpress-core"`, then:
+**6b. On success** — history line with `"slug":"wordpress-core"`, remove the
+`wordpress-core` entry from `waitlist.json` if there is one, then:
 
 **7. Re-inventory the plugins.** A core update unlocks plugin updates that
 were hidden behind a `Requires at least` — WordPress does not even list
@@ -748,11 +885,12 @@ planning pass.)
 
 1. Final measurement of the full probe set; compare with the very first baseline.
 2. Purge caches (host cache included).
-3. Verify **nothing** was left in the webroot:
+3. Verify **nothing** was left in the webroot (the `-prune` part is for a
+   workdir in `_wpeprivate`; leave it out on any other host):
    ```bash
-   ssh <alias> "find <wproot> -name '*.bak' -o -name '*.tmp' -o -name '*.new' -o -name '*.orig' | head"
+   ssh <alias> "cd <wproot> && find . -path ./_wpeprivate/plugin-updates -prune -o \( -name '*.bak' -o -name '*.tmp' -o -name '*.new' -o -name '*.orig' \) -print | head"
    ```
-4. Remove the lock.
+4. Remove your own lock.
 5. Report how much disk `<workdir>` now uses.
 6. First completed real run: set `first_run_done: true` in `sites.yaml`.
 
@@ -760,6 +898,7 @@ planning pass.)
 
 ## Stop conditions — stop and call the human
 
+- No confirmed database backup from today when the first real update is due (0.3)
 - A core probe that returns empty/`null`/error at baseline (probes.md gate)
 - A rollback that does not restore the baseline
 - Two units rolled back in a row
@@ -789,6 +928,10 @@ tool references):
 - What was skipped and why (waitlisted items with their counted factors;
   license blocks marked as commercial actions)
 - What was rolled back and what was observed
+- When P8a read `block`: the checkout fields were not measured. Ask a person
+  to put a product in the cart, open the checkout, and see that the address
+  fields, shipping options and payment methods appear — without placing an
+  order
 - What a human should check — always include invoicing and transactional
   email for critical-path updates (the un-probeable blind spot)
 - For a core unit: the version jump, `db_version` before and after, and the

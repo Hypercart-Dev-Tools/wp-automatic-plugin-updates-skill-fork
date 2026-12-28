@@ -22,9 +22,19 @@ breakdown. That breakdown is what makes a decision explainable to a client.
 | Changelog is solely "compatibility with X" or translations | −2 |
 
 **Score > maxrisk (default 6), or any database migration, or WooCommerce
-itself ⇒ do not update.** Write to the server-side `waitlist.json`: slug,
-current version, target version, score, the factors that counted, date, and
-what a human should check.
+itself ⇒ do not update.** It goes on the server-side `waitlist.json` (written
+after the plan is approved, never in a dry run; update-run.md 1.1): slug,
+current version, target version, score, the factors that counted, date, what
+a human should check, and `recheck`: the date it gets looked at again.
+
+| Why it is blocked | `recheck` |
+|---|---|
+| Only its age: without the release-age points it would be at or under `maxrisk` | the first coming day the score fits: release date + 7 days if it counts +2 today and one point less is enough, else + 31 days |
+| Anything else | today + 30 days |
+
+A newer version than the target makes an entry due earlier. Being due means it
+is researched and scored again (update-run.md 1.1). It approves nothing: every
+rule above still applies, and so does the plan gate.
 
 ## Release age
 
