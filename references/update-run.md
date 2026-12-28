@@ -77,6 +77,22 @@ ssh <alias> "cd <wproot> && echo WP_AUTO_UPDATE_CORE=\$(wp config get WP_AUTO_UP
   releases are the security channel and WordPress's own file rollback covers
   them. Note it in the report: a minor can land between two runs.
 
+**If the site has `host_updater: wpengine-spm`**, read the host updater's
+state now with [priority-plan.md](priority-plan.md) step 3c, rather than
+asking the user to remember it. The rule above is unchanged:
+
+- **Active** → tell the user, with the next scheduled run, and **stop until
+  they have paused it** in the portal themselves. Never click pause for them.
+- **Paused, or no licence on this environment** → continue. Say in the
+  report that the host's updates are paused and that switching them back on
+  is the user's step.
+- **Not read** (no browser, signed out, environment not matched) → ask (hard
+  rule 9). Do not assume it is off.
+
+Carry a component's "failed" or "rolled back" from the host's last round
+into 1.2 as a known failure to research, and show it in the 1.6 plan. It
+does not change the risk score.
+
 ### 0.2b Measure the opcache window
 
 PHP-FPM keeps compiled bytecode in opcache and re-checks files only every

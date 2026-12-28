@@ -75,8 +75,12 @@ behaves exactly as described everywhere else in this skill.
       hold_label: update-hold        # an open issue with this label is a hold
       # audience_confirmed: written by the plan flow's preflight, never by hand
     vulnerability_source: patchstack-app-api   # or patchstack-dashboard
+    host_updater: wpengine-spm       # optional: WP Engine Smart Plugin Manager, read from its portal
     cadence_days: 14
 ```
+
+`host_updater` is not a vulnerability source: it reports what the host's own
+updater manages and did last, nothing about advisories.
 
 API keys never go in this file; they are read from the environment.
 
