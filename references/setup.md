@@ -242,6 +242,21 @@ the user which languages the site serves). Flag now, not during a run:
 - Free disk < 5 GB → warn; runs need room for snapshots.
 - `wp option get home` still matches the URL from step 1 (checked in step 3).
 
+## 7b. The site's update campaign
+
+Ask: *"In which private GitHub repository do you track work for this site? All
+update rounds are then followed in one issue there, so that anyone on the team
+can pick them up."* It is optional.
+
+- **No, or no such repository** → nothing is written, and updates work without
+  it. Do not create a repository unasked.
+- **Yes** → run the preflight of [priority-plan.md](priority-plan.md) step 0
+  (signed in, private, audience confirmed). Passed → write `github.repo` and
+  the confirmed audience to the entry. Then look for the campaign with
+  [campaign.md](campaign.md) steps 1, 2 and 4. An existing one is used, also
+  when a colleague opened it. Only when there is none, ask to create it. From
+  here on the site has exactly one active campaign.
+
 ## 8. Save and confirm
 
 Create `~/.wp-plugin-updates/` if needed and write the entry per the format in
