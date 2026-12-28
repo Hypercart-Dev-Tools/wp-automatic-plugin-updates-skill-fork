@@ -1,7 +1,7 @@
 # Priority plan — what needs attention, before anyone updates anything
 
-A priority plan is a **read-only review** of one site, published as a single
-rolling issue in that site's GitHub repository. It answers three questions
+A priority plan is a **read-only review** of one site, published in that
+site's one active campaign issue ([campaign.md](campaign.md)). It answers three questions
 every two weeks, in the place the team already works:
 
 - Which installed components carry a critical or known-exploited vulnerability?
@@ -37,6 +37,7 @@ Optional keys under the site's entry in `~/.wp-plugin-updates/sites.yaml`
 | `vulnerability_source` | `patchstack-app-api`, `patchstack-dashboard`, or absent (no screening). |
 | `host_updater` | `wpengine-spm`, or absent. The host's own plugin updater, read from its portal in a signed-in browser (step 3c). Not a vulnerability source. |
 | `cadence_days` | Days between refreshes. Default `14`. |
+| `siblings` | Other sites in this config whose run results may be shown to the user during research (campaign.md step 6). Absent = none. |
 
 Secrets never go in the file. The App API key is read from the environment
 variable `PATCHSTACK_APP_KEY`.
@@ -113,8 +114,12 @@ Compare the result with `github.audience_confirmed`:
 - **List cannot be read** (permissions, error, truncated) → stop. Do not
   publish on an unverified audience.
 
-Run (b) and (c) again before **every** publication in this flow — creating
-the issue, editing it, and commenting on it.
+Run (b) and (c) again before **every** write to the repository — create,
+edit, comment, close, reopen, assign — in this flow, in setup and in the
+update run.
+
+Then find the campaign and see who is on it ([campaign.md](campaign.md)
+steps 1, 2 and 4), before spending time on the review.
 
 ---
 
@@ -412,36 +417,24 @@ creates one.
 
 ---
 
-## 5. Publish — one rolling issue per site
+## 5. Publish — in the site's one active campaign
 
-Run preflight (b) and (c) again first.
-
-**Find it.** The issue is identified by a marker in its body and by nothing
-else — a title can be renamed and a label removed. List every issue, open
-and closed, and filter:
-
-```bash
-gh issue list -R <repo> --state all --limit 5000 --json number,state,title,body
-```
-
-Keep only those whose body contains `<!-- update-priorities:<site> -->`. If
-the query fails or returns exactly its limit, stop — an incomplete list
-cannot prove there is no duplicate. Every `gh` command in this flow that
-reads or writes a repository names it — `-R <repo>` on `gh issue` and
-`gh label`, the repo as the argument of `gh repo view`, and in the path of
-`gh api`; never rely on the current folder's repository.
-
-- None → create it.
-- Exactly one → edit it in place (reopen if closed).
-- Two or more → **stop and ask.** Never merge, close or pick one yourself.
+Run preflight (b) and (c) again first. Then write the block below into the
+campaign with [campaign.md](campaign.md) steps 2 and 3. Which issue that is,
+what happens when there is none, an outdated one or more than one, and who is
+on it: only campaign.md decides that. Never create, close or reopen an issue
+from here.
 
 **Body.** Only actionable rows; everything clean becomes a count.
 
 ```markdown
-<!-- update-priorities:<site> -->
+<!-- update-campaign:<key> -->
 # Update priorities — <site>
 
+**Where this stands**
 Reviewed <YYYY-MM-DD>. Next review due <YYYY-MM-DD>.
+Last update run: <YYYY-MM-DD>, N updated, N rolled back, N flagged, N not installed.   ← or "none yet"
+Left for a person: example-crm (database change, needs a person).                     ← or "nothing"
 Offered versions are provisional and are re-checked before any update.
 Host updates: active, next run <when>. Last run <YYYY-MM-DD>: N updated, N failed, N rolled back.   ← only with `host_updater`
 
@@ -465,7 +458,13 @@ Host updates: active, next run <when>. Last run <YYYY-MM-DD>: N updated, N faile
 
 Also installed, not ranked: must-use and drop-in components (N).
 Checked and clear: N components. Screening coverage unknown: N components.
+<!-- /update-campaign -->
 ```
+
+On a refresh, take "Last update run" from the newest run comment. "Left for
+a person" lists what is blocked and waits for someone, with a reason from the
+list in campaign.md step 5 — the only wording for reasons anywhere in this
+issue, blockers included.
 
 **Wording (hard rule 8).** A client may read this issue. No reference to AI,
 agents, skills, command-line tools or this procedure — in the body, the
@@ -486,7 +485,9 @@ Refreshed <YYYY-MM-DD>: N critical, N requested, N held.
 ## 6. Cadence
 
 The date in the newest `Refreshed <date>:` comment is the clock. `<number>`
-is the site's priority issue, found by its marker exactly as in step 5.
+is the site's active campaign, found with campaign.md step 2. An update run
+does not move this clock; it does count as movement when campaign.md decides
+whether a campaign is outdated.
 
 ```bash
 last=$(gh issue view <number> -R <repo> --json comments \
@@ -501,8 +502,8 @@ further down a comment do not move the clock. A failed lookup is not
 
 | Situation | Result |
 |---|---|
-| GitHub cannot be read, or two issues carry the marker | not known — say the cadence could not be checked, and why |
-| No priority issue, or no refresh comment | overdue |
+| GitHub cannot be read, or two open issues carry the marker | not known — say the cadence could not be checked, and why |
+| No active campaign, or no refresh comment | overdue |
 | 13 days since the last refresh (`cadence_days: 14`) | not due |
 | 14 days | overdue (due today) |
 | 15–27 days | overdue — say how many days |
@@ -522,7 +523,9 @@ request any scheduler can send every 14 days:
 Example, as a recurring task in whichever agent the user runs: *"every 14
 days, in the skill's folder: Refresh the update priorities for mysite."*
 A scheduled refresh stops like any other when a preflight check fails, and it
-never continues into an update run.
+never continues into an update run. It only works on a campaign that is
+already there and current: anything campaign.md step 2 has to ask about is
+reported, not decided.
 
 ---
 
@@ -617,6 +620,20 @@ table's compatibility factor (risk-model.md) — which adds 2: 7 > `maxrisk` 6,
 so core is waitlisted this run.
 The same happens when the group is excluded by a hold.
 
+**14. One closed campaign, one open.** #12 is closed ("Continued in #40"),
+#40 is open; both carry the marker of `shop.example`.
+→ #40 is the campaign. No question, no duplicate.
+
+**15. A colleague steps in.** #40 is assigned to `ann`, last moved 15 days ago,
+with a run comment that ends in "Not finished: example-shop". `bob` asks for a
+refresh from another machine, where the site is called `acme`.
+→ the address finds #40; `bob` is told that `ann` has it and what was left.
+After a yes `bob` is the assignee and the refresh edits #40. No new issue.
+
+**16. An outdated campaign.** #40 last moved 45 days ago.
+→ ask: continue #40, or close it and start a new one. A scheduled refresh
+reports the question and changes nothing.
+
 ---
 
 ## Stop conditions
@@ -624,7 +641,8 @@ The same happens when the group is excluded by a hold.
 - Any preflight check fails
 - `github.repo` is configured and GitHub cannot be read
 - An issue query returns exactly its limit
-- Two or more issues carry the site's marker
+- Two or more **open** issues carry the site's marker, or the block markers in
+  the campaign are damaged (campaign.md)
 - The site URL matches zero or several sites at the vulnerability source
   (screening stops; the rest of the plan continues)
 - You would need to do something listed under "Never, in this flow"
@@ -637,10 +655,11 @@ decide. Publish nothing partial.
 ## Turning it off
 
 1. Disable the schedule first, if one was set up.
-2. Remove `github`, `vulnerability_source` and `cadence_days` from the site's
-   entry. From then on update runs no longer read holds from GitHub — tell
+2. Remove `github`, `vulnerability_source`, `host_updater`, `siblings` and
+   `cadence_days` from the site's entry, and this site from the `siblings` of
+   others. From then on update runs no longer read holds from GitHub — tell
    the user, so nobody relies on a hold that is no longer enforced.
-3. The priority issue stays where it is. Nothing deletes it automatically;
+3. The campaign issue stays where it is. Nothing deletes it automatically;
    the user decides whether to close it, and should review who can still
    read it.
 4. Revoke the vulnerability source's API key if one was created for this.

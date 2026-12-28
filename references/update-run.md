@@ -247,6 +247,14 @@ nothing can exclude it. Show the issue number and title and ask (hard rule
 is removed, or the user says in this session which component it covers —
 then treat that component as held for this run.
 
+**Find the site's campaign now** ([campaign.md](campaign.md) steps 1, 2 and
+4), after the private-repository and audience checks. Reading only. Say who is
+on it and when it last moved. If there is no active campaign, an outdated one
+or several, settle that as a question of its own **before 1.6**, so that the
+plan can name a real issue. Not settled, or a check fails → the run may go on
+at the user's word, and publishes nothing. A dry run reports what it found and
+writes nothing.
+
 ### 1.1b The core update — same freshness rule
 
 Skip this when the site config has `core_updates: false` (say so in the
@@ -335,6 +343,10 @@ turns up, say so explicitly — **"not found" is a valid outcome** that raises
 the risk. Never invent changelog content, and never accept a search result
 that contradicts the official changelog: note the contradiction and trust the
 official source.
+
+**If the site has `siblings` configured**, look up how these exact versions
+went there (campaign.md step 6). It is shown to the user and changes no score,
+order or exclusion.
 
 ### 1.2b Research the core update
 
@@ -480,6 +492,10 @@ entry with no issue, a hold on something not installed, a hold covering one
 member of a group).
 It also lists, at the top, every unmapped issue from 1.1: unmapped requests
 as information, and any unmapped hold with how the user resolved it.
+And it names the campaign issue and shows the form of the comment this run
+will post there (campaign.md step 5). The user can approve the updates and
+decline the comment. Sibling evidence is shown beside the plan, marked "for
+you only".
 
 ---
 
@@ -623,11 +639,17 @@ match, your rollback didn't work: **stop the entire run, call the human**. Waitl
 After every unit, one line to `<workdir>/history.jsonl`:
 
 ```json
-{"date":"...","site":"...","slug":"...","from":"...","to":"...","risk":4,
+{"date":"...","run":"<RUNID>","site":"...","slug":"...","from":"...","to":"...","risk":4,
  "factors":["patch","security"],"probes":["P1","P2","P3","P4"],
  "result":"ok|rolled_back|flagged|update_failed","fail_reason":"license|updater|download|disk|null",
  "diffs":[...],"duration_s":12}
 ```
+
+`run` is the full RUNID: there can be several runs on one day. A linked group
+writes **one line per member**, each with its own `from` and `to`, after the
+group has been handled. If the group was rolled back, every member that had
+landed gets `rolled_back` and one that never installed `update_failed`; none
+gets `ok`.
 
 A dry run writes the same line with `"result":"dryrun"` — never `ok`, or the
 next run reads a rehearsal as a real outcome.
@@ -756,6 +778,9 @@ planning pass.)
 5. Report how much disk `<workdir>` now uses.
 6. First completed real run: set `first_run_done: true` in `sites.yaml`.
 
+**On a site with `github.repo`**, after the final measurement: post this run's
+result in the campaign, as approved in 1.6 (campaign.md step 5).
+
 ---
 
 ## Stop conditions — stop and call the human
@@ -775,7 +800,9 @@ planning pass.)
 
 When stopping: report exactly what you did, what you observed, what the
 current state is, and what the human should check. No invented conclusions,
-nothing creative.
+nothing creative. If the plan was already approved together with the campaign
+comment, post it now too, with its "Not finished" line, so that whoever
+continues knows where it stopped.
 
 ---
 
@@ -787,7 +814,8 @@ tool references):
 
 - What was updated (from → to)
 - What was skipped and why (waitlisted items with their counted factors;
-  license blocks marked as commercial actions)
+  license blocks marked as commercial actions). Observed reasons use the
+  phrases of campaign.md step 5: no raw output, paths or tool names
 - What was rolled back and what was observed
 - What a human should check — always include invoicing and transactional
   email for critical-path updates (the un-probeable blind spot)

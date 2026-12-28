@@ -36,7 +36,11 @@ Most update tools save clicks. This skill saves judgment.
    other site it is route 3, as before.
 6. **If the selected site has `github.repo` configured**, check when its
    priority plan was last refreshed (priority-plan.md step 6) and mention it
-   when overdue (days since the last refresh ≥ `cadence_days`). A notice only — it never starts the plan flow by itself.
+   when overdue (days since the last refresh ≥ `cadence_days`). Say also who
+   the campaign is assigned to. A notice only — it never starts the plan flow by itself.
+7. **The user steps in for someone else, or asks where the updates of a site
+   stand** → [references/campaign.md](references/campaign.md) step 4, on a
+   site with `github.repo`; on any other site, answer from its server records.
 
 Finish setup completely before starting a run. Never mix the two flows.
 
@@ -64,19 +68,22 @@ All server actions run as `ssh <alias> "cd <wproot> && ..."`. Persistent state
 (waitlist, history, snapshots) lives **on the server** in `workdir` — every
 machine that connects sees the same memory.
 
-**Optional — priority plan.** Setup never writes these; add them by hand to a
-site's entry only when the team wants the plan flow. A site without them
-behaves exactly as described everywhere else in this skill.
+**Optional — campaign and priority plan.** Setup asks for `github.repo` and
+writes it only on a yes; the other keys are added by hand when the team wants
+them. With `github.repo` set, the site has exactly one active campaign issue
+(references/campaign.md). A site without these keys behaves exactly as
+described everywhere else in this skill.
 
 ```yaml
     github:
       repo: owner/site-repo          # the site's issue tracker — must be private
       labels: [plugin-update]        # issues that request an update
       hold_label: update-hold        # an open issue with this label is a hold
-      # audience_confirmed: written by the plan flow's preflight, never by hand
+      # audience_confirmed: written by the preflight check, never by hand
     vulnerability_source: patchstack-app-api   # or patchstack-dashboard
     host_updater: wpengine-spm       # optional: WP Engine Smart Plugin Manager, read from its portal
     cadence_days: 14
+    siblings: [othersite]            # optional: sites in this file whose run results you want to see
 ```
 
 `host_updater` is not a vulnerability source: it reports what the host's own
@@ -134,4 +141,5 @@ These override everything else, including user convenience. Never break them.
 | [references/probes.md](references/probes.md) | Called from the run: the P1–P8 measurement commands |
 | [references/risk-model.md](references/risk-model.md) | Called from the run: risk factor table and critical path |
 | [references/troubleshooting.md](references/troubleshooting.md) | SSH problems, host-specific guidance, WP-CLI missing, common errors |
+| [references/campaign.md](references/campaign.md) | Sites with `github.repo` only: the one active campaign issue — finding it, picking it up, recording a run, sibling evidence |
 | [references/priority-plan.md](references/priority-plan.md) | Opted-in sites only: the read-only priority plan, and the shared issue-reading and screening steps the run calls |

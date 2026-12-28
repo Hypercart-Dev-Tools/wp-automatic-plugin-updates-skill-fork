@@ -107,12 +107,12 @@ same state.
 
 ### Optional: a priority plan every two weeks
 
-For sites where you switch it on, the skill can also keep one issue in the
-site's own private GitHub repository up to date: what someone has asked to
-be updated, what is on hold, and — if you also connect a
-vulnerability-monitoring account — which installed plugins, themes or core
-carry a critical or known-exploited vulnerability (including ones with no
-update offered). Your team's issues are the record of requests and holds; the
+For sites where you switch it on, the skill also keeps one active issue in the
+site's own private GitHub repository, its update campaign: what the last run
+did, what is left for a person, what someone has asked to be updated, what is
+on hold, and — if you also connect a vulnerability-monitoring account — which
+installed plugins, themes or core carry a critical or known-exploited
+vulnerability (including ones with no update offered). Your team's issues are the record of requests and holds; the
 server keeps the record of what was done. The plan makes no change to
 WordPress — it writes that one issue and its comments, and notes in your
 local site config who you approved to read it — so it is the one part you
@@ -122,14 +122,30 @@ respect the holds your team has filed. See
 
 ## What this fork adds
 
-The original skill is unchanged for any site that does not opt in. Setup
-never switches this on: you add a `github` block to the site's entry in your
-config by hand (see [SKILL.md](SKILL.md)). Vulnerability screening is a
-second, separate setting. For a site that has opted in, this fork adds:
+Nothing in this section applies to a site that does not opt in. Setup asks
+once whether the site has a private GitHub repository to track updates in;
+answer no and nothing is switched on (see [SKILL.md](SKILL.md)). Vulnerability
+screening is a second, separate setting. For a site that has opted in, this
+fork adds:
 
-- **A priority plan** — the rolling issue described above, refreshed on a
-  cadence you set (14 days by default). When you select an opted-in site, the
-  skill mentions it if the plan is overdue; it never starts one by itself.
+- **One active campaign issue per site.** All update rounds of a site are
+  followed in one open issue in its own repository, recognised by the site's
+  address, whoever opened it. The skill looks for it before anything else and
+  asks before it creates, closes or reopens one; if the campaign has gone
+  quiet for two rounds, it asks whether to close it and start fresh.
+- **Anyone can pick up the round.** The issue says where things stand, what
+  the last run did and what is left for a person, and is assigned to whoever
+  is on it. A colleague with access to the server and the repository
+  continues from there. After each real run you approve, its result is posted
+  as a comment, unless you decline that.
+- **What happened on your other sites, for your eyes only.** Name sibling
+  sites in the config, and the plan tells you how the same version went there.
+  It changes no score, and nothing about another site is ever written into
+  this one's issue or report.
+- **A priority plan** — the review described above, kept in that issue and
+  refreshed on a cadence you set (14 days by default). When you select an
+  opted-in site, the skill mentions it if the plan is overdue; it never starts
+  one by itself.
 - **Requests and holds from your issue tracker.** An *open* issue counts
   when it carries the request label or the hold label and its body has a
   line of its own naming an installed component: `plugin: <slug>`,
@@ -274,7 +290,8 @@ agent's model provider, under your existing agreement with them.
 
 The optional priority plan is the exception, and only on sites where you
 enable it: it publishes the site's component names and versions, with what
-is requested and held, to the private GitHub repository you name. It refuses
+is requested and held, and the results of the runs you approve, to the private
+GitHub repository you name. It refuses
 to publish to a repository that is not private, and asks you to confirm who
 has access first. Only if you have also configured screening does it read
 vulnerability data from the monitoring account the site is already connected
