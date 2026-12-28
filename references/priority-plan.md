@@ -313,8 +313,9 @@ to the provider; this skill never installs anything to make it so.
   ≥ 9.0.
 - A component installed but absent from the dashboard → coverage `unknown`.
   Record the dashboard's last-sync time when shown.
-- This route breaks when the page layout changes, and a scheduled refresh
-  only works while the session stays valid. Prefer 3a when it is available.
+- This route breaks when the page layout changes, and it needs the user at the
+  computer: a scheduled refresh records `lookup failed`. Prefer 3a when it is
+  available.
 
 ---
 

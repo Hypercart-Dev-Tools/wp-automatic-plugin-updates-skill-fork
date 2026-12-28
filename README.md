@@ -185,8 +185,9 @@ second, separate setting. For a site that has opted in, this fork adds:
 - **Vulnerability screening, if you set a source.** Installed plugins,
   themes and core are checked against the monitoring account the site is
   already connected to — Patchstack's App API with a read-only key, or its
-  dashboard in a browser you are signed in to. It runs with each plan
-  refresh and again at the start of each update run. Among the updates that
+  dashboard in a browser you are signed in to (not in a scheduled
+  refresh: that needs you at the computer). It runs with each plan refresh and
+  again at the start of each update run. Among the updates that
   are free to move, one that fixes a critical or known-exploited finding
   goes before requested updates, and those before routine ones. The existing
   rules still come first: core is last, plugins that belong together move

@@ -38,17 +38,17 @@ curl -q -sI --max-time 30 <url> | grep -iE '^HTTP|^www-authenticate|^location'
 **The login file.** It stays on this computer. The user makes it in their **own
 terminal**, not through you: neither the user name nor the password belongs in
 this conversation. Give them this block with `<host>` (the address without
-`https://` and without a path) and `<sitename>` filled in:
+`https://`, a port or a path) and `<sitename>` filled in:
 
 ```bash
-( umask 077; F=~/.wp-plugin-updates/<sitename>.netrc; mkdir -p ~/.wp-plugin-updates
+( set +x; umask 077; F=~/.wp-plugin-updates/<sitename>.netrc; mkdir -p ~/.wp-plugin-updates
 printf 'User name: '; IFS= read -r U; printf 'Password (not shown): '; IFS= read -rs P; echo
-case "$U$P" in *[[:space:]\"\\]*) echo "NOT SAVED: contains a space, a quote or a backslash"; exit;; esac
+case "$U|$P" in '#'*|*'|#'*|*[[:space:]\"\\]*) echo "NOT SAVED: starts with #, or contains a space, a quote or a backslash"; exit;; esac
 [ -n "$U" ] && [ -n "$P" ] || { echo "NOT SAVED: empty"; exit; }
 printf 'machine %s login %s password %s\n' '<host>' "$U" "$P" > "$F" && chmod 600 "$F" && echo SAVED )
 ```
 
-`NOT SAVED: contains …` → the file cannot hold that password; have a new one set
+`NOT SAVED: starts with …` → the file cannot hold that password; have a new one set
 at the host.
 
 From here on `<LOGIN>`, in every command of this skill, stands for
@@ -68,9 +68,11 @@ the server. Test it:
 curl -q -s -o /dev/null --max-time 30 -w '%{http_code}\n' <LOGIN> <url>
 ```
 
-`401` → the file is missing, names a different host, or holds a wrong user name
-or password: the user makes it again. `000` → no connection, or `url` is not
-`https`. Any other code: the login works; write `site_login` to the entry in step 8. Every computer that
+Only `200` proves the login. `401` → the file is missing, names a different host,
+or holds a wrong user name or password: the user makes it again. `000` → no
+connection, or `url` is not `https`. Anything else, a `403` included → not
+proven: find out why before you go on. Step 6d depends on a working login too.
+With `200`, write `site_login` to the entry in step 8. Every computer that
 updates this site needs its own file. When the site is removed from the config,
 or the password changes, the user deletes the file or makes it again.
 
