@@ -42,7 +42,7 @@ define(
 			'wpe-plugin-updates.wpengine.com', // WP Engine's own plugins
 			'wpe-downloads.wpengine.com',   // core
 			'woocommerce.com',              // extensions from WooCommerce.com
-			'woothemes-products.s3.amazonaws.com',
+			'woothemes-products.s3.amazonaws.com', // their ZIP files
 		)
 	)
 );

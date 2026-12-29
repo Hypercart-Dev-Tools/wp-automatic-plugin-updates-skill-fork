@@ -157,10 +157,13 @@ ssh <alias> "umask 077; set -C; cat > <workdir>/allow-update-hosts.php && echo W
 ```
 
 3. In the site's entry, make it part of the WP-CLI command, with the full path
-   (`~` is not expanded after `=`). Every `wp` in this skill then stands for it:
+   (`~` is not expanded after `=`). `ssh <alias> 'cd <workdir> && pwd'` prints the
+   full path of the workdir; add `/allow-update-hosts.php` to it. Every `wp` in this
+   skill then stands for it:
    `wp: wp --require=/home/example/private/plugin-updates/allow-update-hosts.php`
 4. Test both directions. Only `200 http_request_not_executed` passes: the update
-   server answers, and WordPress itself refuses another address.
+   server answers, and WordPress itself refuses another address. Anything else, or no
+   output → stop, undo it (last point below), and tell the user what the test showed.
 
 ```bash
 ssh <alias> 'bash -s' <<'SH'
@@ -176,7 +179,8 @@ SH
   payment, shipping, email or marketing service.
 - Copying the live site over this one can delete the file. Then every command stops
   with `Required file ... doesn't exist`: put it back.
-- To undo it: take it out of the site's entry and delete the file.
+- To undo it: take it out of the site's entry and delete the file from the
+  workdir.
 
 ## Workdir problems
 
