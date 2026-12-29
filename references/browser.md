@@ -64,7 +64,9 @@ debugging off again.
 ## Browser testing of a site behind a password
 
 Only when the user asks for it. The hard rules hold here too: no real order, no
-email.
+email. On WP Engine, first look in the portal whether the protection is on, also
+for a site that is connected already (setup.md 1b, steps 1 and 2 of the portal
+route). A login file that works is not made again.
 
 - **In the user's Chrome**: the user signs in once at Chrome's own prompt. Chrome
   remembers it until it is closed. Never put the login in an address

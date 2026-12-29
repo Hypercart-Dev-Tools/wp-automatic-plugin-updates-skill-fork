@@ -38,8 +38,7 @@ curl -q -s -o /dev/null -D - --max-time 30 <url> | grep -iE '^HTTP|^www-authenti
   customer data.
 
 **The login file.** It stays on this computer. The user makes it in their **own
-terminal**, not through you: neither the user name nor the password belongs in
-this conversation. Give them this block with `<host>` (the address without
+terminal**, not through you: they must not type the login into this conversation. Give them this block with `<host>` (the address without
 `https://`, a port or a path) and `<sitename>` filled in:
 
 ```bash
@@ -61,17 +60,19 @@ and the password never becomes visible to you:
    name. Off → the site needs no login file.
 2. Never touch the switch or **Show**. No screenshot of this page, and do not
    read the password field, with a script neither.
-3. Say that the clipboard will be overwritten and then emptied. On a yes, click
-   **Copy password** once.
-4. Run the block above yourself, with this in place of its second line (macOS;
-   on Linux `wl-paste` and `wl-copy --clear`):
+3. Say that the clipboard will be emptied, used and emptied again. On a yes, empty
+   it (`pbcopy </dev/null`), then click **Copy password** once. If the click
+   fails, the clipboard stays empty and nothing else can be taken for the password.
+4. Run the block above yourself, with `<sitename>.netrc.new` as the file and this
+   in place of its second line (macOS; on Linux `wl-paste` and `wl-copy --clear`):
 
 ```bash
 U='<user name>'; P=$(pbpaste); pbcopy </dev/null
 ```
 
-5. Run the test below. Not `200` → delete the file: the clipboard held something
-   else. The user then makes it by hand.
+5. Only after `SAVED`: run the test below with the `.new` file. `200` → rename it
+   to `<sitename>.netrc`. Anything else → delete the `.new` file, leave an existing
+   login file as it is, and have the user make it by hand.
 
 While this protection is on, WP Engine keeps no page cache for the site. Results
 from such a staging copy say nothing about caching.

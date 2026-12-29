@@ -447,6 +447,10 @@ Forminator example). Search externally when:
 - the text mentions security, breaking, removed, deprecated, renamed, or a migration
 - the plugin is on the critical path and the description is vague
 - there is an `upgrade_notice`
+- today's screening has a critical or known-exploited finding for it: open the
+  advisory, and check that the target really contains the fix. Fixed version
+  unclear, or the sources disagree → say so in the plan; do not count the update
+  as the fix
 
 Sources: `wordpress.org/plugins/<slug>/#developers`, the vendor changelog,
 GitHub releases, and for vulnerabilities Patchstack or WPScan. If nothing

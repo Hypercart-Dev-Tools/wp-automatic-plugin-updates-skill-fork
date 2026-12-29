@@ -126,8 +126,8 @@ steps 1, 2 and 4), before spending time on the review.
 ## 1. Inventory — everything installed, from cache
 
 ```bash
-ssh <alias> "cd <wproot> && wp plugin list --skip-update-check --fields=name,status,version,update_version --format=json 2>/dev/null"
-ssh <alias> "cd <wproot> && wp theme list --skip-update-check --fields=name,status,version,update_version --format=json 2>/dev/null"
+ssh <alias> "cd <wproot> && wp plugin list --skip-update-check --fields=name,title,status,version,update_version --format=json 2>/dev/null"
+ssh <alias> "cd <wproot> && wp theme list --skip-update-check --fields=name,title,status,version,update_version --format=json 2>/dev/null"
 ssh <alias> "cat <workdir>/waitlist.json 2>/dev/null"
 ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
 <?php
@@ -336,11 +336,17 @@ components as "Security risk", with findings that link to Patchstack.
   updates**, **Activate** or a row's menu.
 - The word and the score can disagree ("Low", 9.8). Record both; either test of
   "What counts" is enough. There is no "Critical" word on this page.
-- The list shows display names. The slug is in the Patchstack link; join on it,
-  and on name plus installed version for the rest. Ambiguous → `unknown`.
+- The list shows display names. The slug is in the Patchstack link: join on it.
+  Join the rest on `title` plus installed version from step 1, only when exactly
+  one matches. Otherwise → `unknown`.
 - Not shown there: WordPress core and must-use plugins → `unknown`. "Up to date"
   is not a finding and not proof: premium and customized plugins carry it too.
   Offered versions come from step 1, never from this page.
+- **First use on an account**: show the user the critical and the exploited
+  findings you read, each with its count, and have them compare both with the
+  page. Until they confirm, coverage is `unknown`. Then note it in the site's
+  entry (`# screening validated (wpengine-portal): critical <date>, exploited
+  <date>`). It does not count for another source.
 
 ---
 
