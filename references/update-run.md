@@ -45,8 +45,28 @@ never overwrite.
 
 ### 0.1 Can you safely begin?
 
-Does the site's `wp:` command contain `--require`? It loads a file from the workdir.
-Then run the two workdir checks below (`WORKDIR`, `LOCATION`) before this first command.
+**Where is the workdir?** Before anything else, because the `wp:` command itself can
+load a file from it:
+
+```bash
+case '<workdir>' in *[[:space:]]*|*//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
+ssh <alias> 'bash -s' <<'SH'
+W=<workdir>; P=$W
+while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
+A=$(cd "$P" 2>/dev/null && pwd -P); R=$(cd <wproot> 2>/dev/null && pwd -P); T=$R
+[ -n "$A" ] && [ -n "$R" ] || { echo "LOCATION UNKNOWN"; exit; }
+[ -f "$R/../index.php" ] && T=$(cd "$R/.." && pwd -P)
+case "$A${W#"$P"}" in "$R/_wpeprivate/plugin-updates") echo "LOCATION WPE-PRIVATE";; "$T"|"$T"/*) echo "LOCATION IN SITE";; *) echo "LOCATION OK";; esac
+SH
+```
+
+- `WORKDIR UNSAFE` → stop, and correct the path in the config first (setup.md
+  6b). It can point to a different place in different commands.
+- Only `LOCATION OK`, or on WP Engine `LOCATION WPE-PRIVATE`, passes. Anything
+  else → stop before any other command that uses the workdir: a link leads the
+  records into the website, or the place cannot be determined (setup.md 6b).
+
+Then the site itself:
 
 ```bash
 ssh <alias> "cd <wproot> && wp core version && wp plugin list --format=count && df -h . | tail -1"
@@ -60,23 +80,9 @@ Stop and report if:
 **Are these this site's records?** Read before you write anything:
 
 ```bash
-case '<workdir>' in *[[:space:]]*|*//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
-ssh <alias> 'bash -s' <<'SH'
-W=<workdir>; P=$W
-while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
-A=$(cd "$P" 2>/dev/null && pwd -P); R=$(cd <wproot> 2>/dev/null && pwd -P); T=$R
-[ -n "$A" ] && [ -n "$R" ] || { echo "LOCATION UNKNOWN"; exit; }
-[ -f "$R/../index.php" ] && T=$(cd "$R/.." && pwd -P)
-case "$A${W#"$P"}" in "$R/_wpeprivate/plugin-updates") echo "LOCATION WPE-PRIVATE";; "$T"|"$T"/*) echo "LOCATION IN SITE";; *) echo "LOCATION OK";; esac
-SH
 ssh -o ControlPath=none <alias> "cd <wproot> && echo home=\$(wp option get home 2>/dev/null); echo site=\$(cat <workdir>/site 2>/dev/null); echo lock=\$(cat <workdir>/.lock 2>/dev/null); ls <workdir>/history.jsonl <workdir>/waitlist.json <workdir>/.lock 2>/dev/null"
 ```
 
-- `WORKDIR UNSAFE` → stop, and correct the path in the config first (setup.md
-  6b). It can point to a different place in different commands.
-- Only `LOCATION OK`, or on WP Engine `LOCATION WPE-PRIVATE`, passes. Anything
-  else → stop before any other command that uses the workdir: a link leads the
-  records into the website, or the place cannot be determined (setup.md 6b).
 - `site` empty (set up before this file existed) → confirm with the user that
   the records are this site's. Write it as in setup.md 6e, once the lock below
   is yours.

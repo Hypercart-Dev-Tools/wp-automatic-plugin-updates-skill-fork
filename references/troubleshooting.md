@@ -149,14 +149,11 @@ followed the block.
    live site. No yes → stop. This procedure cannot run without an update list; the
    user can still update the copy outside it, or leave it as it is.
 2. Put it in the workdir, once the workdir passed the location check
-   (update-run.md 0.1). Only `WRITTEN` and twice the same number pass. The command
-   never writes over an existing file or link. No `WRITTEN` → compare what is there
-   with the template, and ask.
+   (update-run.md 0.1). No `WRITTEN` → a file is there already: compare it with the
+   template, and ask.
 
 ```bash
-ssh <alias> "umask 077; set -C; [ ! -L <workdir>/allow-update-hosts.php ] && cat > <workdir>/allow-update-hosts.php && echo WRITTEN" < templates/allow-update-hosts.php
-ssh <alias> "sha256sum <workdir>/allow-update-hosts.php"
-shasum -a 256 templates/allow-update-hosts.php   # on this computer
+ssh <alias> "umask 077; set -C; cat > <workdir>/allow-update-hosts.php && echo WRITTEN" < templates/allow-update-hosts.php
 ```
 
 3. In the site's entry, make it part of the WP-CLI command, with the full path
@@ -177,6 +174,8 @@ SH
 - A commercial plugin with its own update server stays blocked. Add that one host to
   the copy on the server after a yes, or update the plugin by hand. Never add a
   payment, shipping, email or marketing service.
+- Copying the live site over this one can delete the file. Then every command stops
+  with `Required file ... doesn't exist`: put it back.
 - To undo it: take it out of the site's entry and delete the file.
 
 ## Workdir problems
