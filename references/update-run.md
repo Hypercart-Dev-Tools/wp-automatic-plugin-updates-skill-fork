@@ -467,7 +467,9 @@ add_action( "http_api_debug", function ( $r, $c, $t, $a, $url ) use ( &$seen ) {
     $body = json_decode( wp_remote_retrieve_body( $r ), true );
     $seen = is_wp_error( $r ) ? "FAILED: " . $r->get_error_code() : "ANSWERED " . wp_remote_retrieve_response_code( $r ) . ( isset( $body["offers"] ) ? "" : " WITHOUT A LIST" );
 }, 10, 5 );
+$start = time();
 wp_version_check( array(), true );
+if ( ( get_site_transient( "update_core" )->last_checked ?? 0 ) < $start ) { $seen .= " BUT NOT SAVED"; }
 echo "core check: $seen\n";' 2>/dev/null
 wp core check-update --format=csv 2>/dev/null
 wp core version --extra 2>/dev/null
