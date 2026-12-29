@@ -34,7 +34,7 @@ Optional keys under the site's entry in `~/.wp-plugin-updates/sites.yaml`
 | `github.labels` | Labels that mark a request issue. Default `[plugin-update]`. |
 | `github.hold_label` | Label that marks a hold. Default `update-hold`. |
 | `github.audience_confirmed` | Sorted list of GitHub logins the user has confirmed may see vulnerability data. Written by the preflight below, never by hand. |
-| `vulnerability_source` | `patchstack-app-api`, `patchstack-dashboard`, or absent (no screening). |
+| `vulnerability_source` | `patchstack-app-api`, `patchstack-dashboard`, `wpengine-portal`, or absent (no screening). |
 | `host_updater` | `wpengine-spm`, or absent. The host's own plugin updater, read from its portal in a signed-in browser (step 3c). Not a vulnerability source. |
 | `cadence_days` | Days between refreshes. Default `14`. |
 | `siblings` | Other sites in this config whose run results may be shown to the user during research (campaign.md step 6). Absent = none. |
@@ -126,8 +126,8 @@ steps 1, 2 and 4), before spending time on the review.
 ## 1. Inventory — everything installed, from cache
 
 ```bash
-ssh <alias> "cd <wproot> && wp plugin list --skip-update-check --fields=name,status,version,update_version --format=json 2>/dev/null"
-ssh <alias> "cd <wproot> && wp theme list --skip-update-check --fields=name,status,version,update_version --format=json 2>/dev/null"
+ssh <alias> "cd <wproot> && wp plugin list --skip-update-check --fields=name,title,status,version,update_version --format=json 2>/dev/null"
+ssh <alias> "cd <wproot> && wp theme list --skip-update-check --fields=name,title,status,version,update_version --format=json 2>/dev/null"
 ssh <alias> "cat <workdir>/waitlist.json 2>/dev/null"
 ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
 <?php
@@ -200,7 +200,7 @@ updates. No matching by title, no guessing from prose.
 Also **shared** with the update run. Skip when `vulnerability_source` is
 absent, and say so in the issue ("Vulnerability screening: not configured").
 
-Both sources produce the same row per advisory:
+All sources produce the same row per advisory:
 
 | Field | Notes |
 |---|---|
@@ -293,8 +293,8 @@ false, and whether advisories on inactive plugins are returned, is not
 documented. Until checked once, coverage for those retrievals is `unknown`.
 To validate: compare the count from each retrieval with what the user sees in
 the provider's own dashboard for the same site, and note in the site's entry
-that it matched, per retrieval (`# screening validated: critical <date>,
-exploited <date>`). These three calls are a first investigation, not proof of
+that it matched, per retrieval (`# screening validated
+(patchstack-app-api): critical <date>, exploited <date>`). These three calls are a first investigation, not proof of
 completeness.
 
 ### 3b. Source: `patchstack-dashboard`
@@ -302,7 +302,8 @@ completeness.
 Fallback for accounts without API access. The site must already be connected
 to the provider; this skill never installs anything to make it so.
 
-- Use a browser session the user has **already signed in**. Signed out, or
+- Use a browser session the user has **already signed in**; how to connect one,
+  and the rules for every browser: [browser.md](browser.md). Signed out, or
   any challenge → stop screening, coverage `lookup failed`, carry on with the
   rest of the plan.
 - **Read only.** Navigate and read. Never click anything that changes state:
@@ -312,8 +313,40 @@ to the provider; this skill never installs anything to make it so.
   ≥ 9.0.
 - A component installed but absent from the dashboard → coverage `unknown`.
   Record the dashboard's last-sync time when shown.
-- This route breaks when the page layout changes, and a scheduled refresh
-  only works while the session stays valid. Prefer 3a when it is available.
+- **First use on an account**: show the user the critical and the exploited
+  findings you read, each with its count, and have them compare both with the
+  page. Until they confirm, coverage is `unknown`. Then note it in the site's
+  entry (`# screening validated (<source>): critical <date>, exploited
+  <date>`). It does not count for another source.
+- This route breaks when the page layout changes, and it needs the user at the
+  computer: a scheduled refresh records `lookup failed`. Prefer 3a when it is
+  available.
+
+### 3b2. Source: `wpengine-portal`
+
+For sites on WP Engine, also without a Patchstack account: the environment's
+**Plugins and themes** page
+(`https://my.wpengine.com/installs/<environment>/plugins_and_themes`). It marks
+components as "Security risk", with findings that link to Patchstack.
+
+- The rules of 3b hold: a session already signed in, read only, confirmation on
+  first use, a scheduled refresh records `lookup failed`. **Confirm the environment**: its domain must
+  equal the site's `url`.
+- Read every page of the Plugins tab and the Themes tab, and compare your row
+  count with the one shown. Record the time under "Last refreshed"; the data can
+  be a day old.
+- Per "Security risk": hover the label → **View details**. The panel gives
+  severity (word and score), Exploited, the version that fixes it ("No fix yet"
+  → unpatched) and the link. Close it again. Never click a checkbox, **Preview
+  updates**, **Activate** or a row's menu.
+- The word and the score can disagree ("Low", 9.8). Record both; either test of
+  "What counts" is enough. There is no "Critical" word on this page.
+- The list shows display names. The slug is in the Patchstack link: join on it.
+  Join the rest on `title` plus installed version from step 1, only when exactly
+  one matches. Otherwise → `unknown`.
+- Not shown there: WordPress core and must-use plugins → `unknown`. "Up to date"
+  is not a finding and not proof: premium and customized plugins carry it too.
+  Offered versions come from step 1, never from this page.
 
 ---
 
@@ -331,7 +364,8 @@ With `host_updater` set and no `vulnerability_source`, screening is still
 "not configured". What it adds is the second updater's own record: what it
 manages, what it did last, and when it runs next.
 
-Read it from the hosting portal, under the same browser rules as 3b:
+Read it from the hosting portal, under the same browser rules as 3b
+([browser.md](browser.md) included):
 
 - Use a browser session the user has **already signed in**. No browser
   available, signed out, or any challenge → stop reading, record
@@ -349,7 +383,7 @@ Extract:
 
 | Field | Notes |
 |---|---|
-| state | active · paused · no licence on this environment · `not shown` |
+| state | active · paused · no licence on this environment (an **Activate** button, and missing from Smart Plugin Manager's own list) · `not shown` |
 | next scheduled run | as displayed, with its time zone when shown |
 | last run | date and overall result |
 | managed or excluded, per component | joined to the step 1 inventory; the portal shows display names, so an ambiguous join is `unknown`, never a guess |

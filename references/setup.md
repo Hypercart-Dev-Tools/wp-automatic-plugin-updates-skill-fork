@@ -18,6 +18,92 @@ Ask (in one short message) for:
 - Whether they already use SSH for this site ("do you type `ssh something`
   in a terminal for this site, or use an app like Termius?").
 
+## 1b. Does the site itself ask for a password?
+
+Staging copies often do, before WordPress is reached:
+
+```bash
+curl -q -s -o /dev/null -D - --max-time 30 <url> | grep -iE '^HTTP|^www-authenticate|^location'
+```
+
+- No `HTTP` line at all → the site was not reached: this says nothing about a
+  password. Check the address and the connection, then repeat.
+- A redirect to another address of the same site (`https`, `www`) → repeat with
+  that address first.
+- An answer without `401` → skip the rest of this step; the site needs no `site_login`.
+- `401` with `www-authenticate: Basic` → make the login file below.
+- `401` with anything else, or a redirect to a login page of another service →
+  not supported. Stop and say so: every page measurement would see the login
+  page. Do not suggest removing the protection. A staging copy often holds real
+  customer data.
+
+**The login file.** It stays on this computer. The user makes it in their **own
+terminal**, not through you: they must not type the login into this conversation.
+Give them this block with `<host>` (the address without `https://`, a port or a
+path) and `<sitename>` filled in:
+
+```bash
+( set +x; umask 077; F=~/.wp-plugin-updates/<sitename>.netrc.new; mkdir -p ~/.wp-plugin-updates
+printf 'User name: '; IFS= read -r U; printf 'Password (not shown): '; IFS= read -rs P; echo
+for V in "$U" "$P"; do case "$V" in ''|'#'*|*[[:space:]\"\\]*) echo "NOT SAVED: empty, starts with #, or contains a space, a quote or a backslash"; exit;; esac; done
+printf 'machine %s login %s password %s\n' '<host>' "$U" "$P" > "$F" && chmod 600 "$F" && echo SAVED )
+```
+
+`NOT SAVED` → typed wrong, or the file cannot hold that password: then have a new
+one set at the host.
+
+**On WP Engine you can fill the file from the portal**, when the user asks for
+it, also to prepare browser testing. The rules of [browser.md](browser.md) apply,
+and the password never becomes visible to you:
+
+1. Open the environment → Advanced → Utilities → **Password protection**, and
+   confirm the environment's domain. Read whether the switch is on, and the user
+   name. Off → the site needs no login file.
+2. Never touch the switch or **Show**. No screenshot of this page, and do not
+   read the password field, with a script neither.
+3. Say that the clipboard will be emptied, used and emptied again. On a yes, empty
+   it (`pbcopy </dev/null`; on Linux `wl-copy --clear`), then click **Copy
+   password** once. If the click fails, the clipboard stays empty and nothing else can be taken for the password.
+4. Run the block above yourself, with this in place of its second line (on Linux
+   `wl-paste` and `wl-copy --clear`):
+
+```bash
+U='<user name>'; P=$(pbpaste); pbcopy </dev/null
+```
+
+5. No `SAVED`, or the test below fails → the user makes the file by hand.
+
+While this protection is on, WP Engine keeps no page cache for the site. Results
+from such a staging copy say nothing about caching.
+
+From here on `<LOGIN>`, in every command of this skill, stands for
+
+```
+--proto '=https' --netrc-file ~/.wp-plugin-updates/<sitename>.netrc
+```
+
+on a site with `site_login`, and for nothing at all on any other site. It sends
+the login to that one host only and never over plain `http`, so `url` must start
+with `https://`. Use it for **every** request to the site's own pages, also when
+a command does not show it, and for no other address. Never add `-v`, `--trace`
+or `-L` to such a request: the first two print the login. Never copy the file to
+the server.
+
+After `SAVED`, test the new file, and only then put it in place of an older one:
+
+```bash
+cd ~/.wp-plugin-updates && C=$(curl -q -s -o /dev/null --max-time 30 -w '%{http_code}' --proto '=https' --netrc-file <sitename>.netrc.new <url>); echo "$C"
+[ "$C" = 200 ] && mv -f <sitename>.netrc.new <sitename>.netrc || rm -f <sitename>.netrc.new
+```
+
+Only `200` proves the login. `401` → the file is missing, names a different host,
+or holds a wrong user name or password: the user makes it again. `000` → no
+connection, or `url` is not `https`. Anything else, a `403` included → not
+proven: find out why before you go on. Step 6d depends on a working login too.
+With `200`, write `site_login` to the entry in step 8. Every computer that
+updates this site needs its own file. When the site is removed from the config,
+or the password changes, the user deletes the file or makes it again.
+
 ## 2. Establish SSH access
 
 Try the cheapest path first:
@@ -206,10 +292,14 @@ The test uses its own directory with one readable file, never the workdir:
 ```bash
 N=check$RANDOM$RANDOM; T=token$(date +%s)$RANDOM; B=$(mktemp)
 ssh <alias> "cd <wproot>/_wpeprivate && mkdir $N && chmod 755 $N && echo $T > $N/probe.txt && chmod 644 $N/probe.txt && echo WRITTEN"
-CODE=$(curl -q -s --max-time 30 -o "$B" -w '%{http_code}' "https://<host>/_wpeprivate/$N/probe.txt") || CODE="incomplete $CODE"
+CODE=$(curl -q -s <LOGIN> --max-time 30 -o "$B" -w '%{http_code}' "https://<host>/_wpeprivate/$N/probe.txt") || CODE="incomplete $CODE"
 grep -q "$T" "$B"; case "$?:$CODE" in 0:*) echo EXPOSED;; 1:403|1:404) echo PRIVATE;; *) echo "UNPROVEN $CODE";; esac
 ssh <alias> "cd <wproot>/_wpeprivate && rm -f $N/probe.txt && rmdir $N"; rm -f "$B"
 ```
+
+`<host>` is the address in `url` without `https://` and without a path; a port
+stays. `<LOGIN>` as in step 1b: behind a site password the test must look at
+what someone with that password sees.
 
 Only `WRITTEN` followed by `PRIVATE` passes. `UNPROVEN` (a redirect, a login
 prompt, a server error, a broken-off or missing answer) is not a pass: find out why, then repeat.

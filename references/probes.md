@@ -18,6 +18,9 @@ a probe that writes anything is broken by definition.
   probe that **stops the run** (see gate below).
 - Flat, sortable output: sort lists, round numbers, strip timestamps.
   Otherwise you diff noise.
+- `<LOGIN>` in a command is the site's login for a site with `site_login`, and
+  nothing on any other site (setup.md 1b). It belongs in every request to the
+  site's own pages, extra probes included.
 - Append `2>/dev/null` to every WP-CLI command whose output you parse —
   deprecation notices leak into output and pollute measurements.
 - For PHP, always use `wp eval-file -` fed by a local heredoc — never inline
@@ -52,12 +55,22 @@ P1–P4 always. P5–P8, P8a included, only when WooCommerce is active (else
 ### P1 `http_status` — per URL from the site profile
 
 ```bash
-curl -s -o /dev/null -w '%{http_code} %{time_total}\n' -H 'Cache-Control: no-cache' "<URL>?cb=$(date +%s%N)"
-curl -sI "<URL>?cb=$(date +%s%N)" | grep -iE 'x-kinsta-cache|x-cache|x-litespeed-cache|cf-cache-status'
+{ curl -q -s <LOGIN> -o /dev/null -D - -w '%{http_code} %{time_total}\n' -H 'Cache-Control: no-cache' "<URL>?cb=$(date +%s%N)" || echo '000 INCOMPLETE'; } \
+  | grep -iE '^[0-9]{3} |x-kinsta-cache|x-cache|x-litespeed-cache|cf-cache-status|^www-authenticate'
 ```
+
+`000 INCOMPLETE` → the page did not arrive in full: the probe saw nothing,
+whatever status stands above it.
 
 Confirm you get a cache MISS/BYPASS. **A green check on a cached page is
 worthless** — you'd be measuring the page from before the update.
+
+**A `401` with `www-authenticate: Basic` at baseline is a dropped probe, not a
+value.** The site's password stopped the request before WordPress, so the page
+would read the same after any update. On the homepage: stop the run at the gate
+and fix the login (setup.md 1b). Only on single pages, such as a `/wp-login.php`
+with an extra password from the host: request them in no probe, P8, P11 and
+extras included, and name them in the report as not measured.
 
 `/wp-login.php` and `/wp-json/` are always in the profile: core renders both,
 so they change with core, not with the theme.
@@ -236,7 +249,7 @@ itself was swapped, and P8 lost or gained its meaning with it.
 ### P8 `wc_checkout_fields` (WooCommerce, when P8a reads `classic`)
 
 ```bash
-curl -s -H 'Cache-Control: no-cache' "<CHECKOUT_URL>?cb=$(date +%s%N)" | grep -oE 'name="[a-z_]+"' | sort -u
+curl -q -s <LOGIN> -H 'Cache-Control: no-cache' "<CHECKOUT_URL>?cb=$(date +%s%N)" | grep -oE 'name="[a-z_]+"' | sort -u
 ```
 
 > **P8 often drops out, and that should be visible.** Without a cart session
@@ -290,7 +303,7 @@ grow.
 ### P11 `rest_namespaces`
 
 ```bash
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Cache-Control: no-cache' "<URL>/wp-json/?cb=$(date +%s%N)"
+curl -q -s <LOGIN> -o /dev/null -w '%{http_code}\n' -H 'Cache-Control: no-cache' "<URL>/wp-json/?cb=$(date +%s%N)"
 ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
 <?php
 $ns = rest_get_server()->get_namespaces();
@@ -300,7 +313,8 @@ PHP
 ```
 
 HTTP status of the REST root (external — bot protection may force this one
-server-side, as with P1) and the sorted namespace list from inside
+server-side, as with P1; never on a site with `site_login`, whose login does not
+go to the server: there a blocked request is a dropped probe) and the sorted namespace list from inside
 WordPress. A namespace that disappears is a plugin whose REST routes no
 longer register: the integration-side counterpart of a deactivated plugin,
 invisible to P1–P8 and exactly what order-fulfilment and feed integrations

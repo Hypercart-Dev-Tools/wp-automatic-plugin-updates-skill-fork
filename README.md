@@ -126,12 +126,23 @@ respect the holds your team has filed. See
 
 ## Changed for every site
 
-This fork changes four things for every site: records that survive on WP
+This fork changes five things for every site: records that survive on WP
 Engine, a date on which a waitlisted update is looked at again, a check for
-block-based checkouts, and a database backup made with your host and confirmed
-before anything is updated, instead of a dump written to the server.
-Apart from these four, a site that does not opt in to the features below works
+block-based checkouts, a database backup made with your host and confirmed
+before anything is updated, instead of a dump written to the server, and a page
+that only shows a password prompt no longer counts as measured.
+Apart from these five, a site that does not opt in to the features below works
 like the original.
+
+## Staging sites behind a password
+
+A staging copy that asks for a user name and password can be connected too. You
+type the login once, in your own terminal, into a file on your own computer. The
+agent uses that file to load the site's pages; it does not ask for the password
+in the conversation, and the login goes to that one site only. On WP Engine it
+can also copy the password from the portal into that file without showing it. Everyone who
+updates the site makes their own file. Only the usual browser prompt is
+supported ("basic authentication"), not a login page of another service.
 
 ## What this fork adds
 
@@ -175,8 +186,11 @@ second, separate setting. For a site that has opted in, this fork adds:
 - **Vulnerability screening, if you set a source.** Installed plugins,
   themes and core are checked against the monitoring account the site is
   already connected to — Patchstack's App API with a read-only key, or its
-  dashboard in a browser you are signed in to. It runs with each plan
-  refresh and again at the start of each update run. Among the updates that
+  dashboard in a browser you are signed in to. On WP Engine the portal's own
+  "Plugins and themes" page works too. Reading in a browser needs you at the
+  computer, so not in a scheduled refresh. The WP Engine page does not cover
+  WordPress core. It runs with each plan refresh and
+  again at the start of each update run. Among the updates that
   are free to move, one that fixes a critical or known-exploited finding
   goes before requested updates, and those before routine ones. The existing
   rules still come first: core is last, plugins that belong together move
@@ -192,8 +206,8 @@ second, separate setting. For a site that has opted in, this fork adds:
   host would update anyway. An update run still stops while the host's
   updater is active, until you pause it yourself. It carries no
   vulnerability data, so it does not replace screening, and the agent only
-  reads Smart Plugin Manager, never changes anything in it. The page reading has not yet been checked
-  against a live account.
+  reads Smart Plugin Manager, never changes anything in it. So far only its list of
+  sites was read on a live account, not its update reports.
 - **Careful publishing.** The plan is only written to a repository that is
   private and whose list of people with access you have confirmed. If either
   cannot be checked, nothing is published.
@@ -221,7 +235,12 @@ of its coverage as unknown.
 - Only for the optional priority plan: the GitHub CLI (`gh`) signed in on
   your machine and a private GitHub repository for the site. Vulnerability
   screening is optional on top of that, and needs a Patchstack account that
-  already monitors the site.
+  already monitors the site, or a site hosted on WP Engine.
+- Only when you want the agent to read or click in a portal you are signed in to
+  (WP Engine, Patchstack): Chrome with the Claude or the ChatGPT extension. The
+  agent works in its own tab of the Chrome you use every day; you sign in
+  yourself. Other agents can use Chrome's remote control. See
+  [references/browser.md](references/browser.md).
 
 ## Install
 
@@ -316,8 +335,8 @@ has access first. Only if you have also configured screening does it read
 vulnerability data from the monitoring account the site is already connected
 to (through that provider's API with a read-only key — the lookup sends the
 site's hostname and the provider's ID for the site — or by reading its
-dashboard in a browser you are signed in to) and publish those findings in
-the same issue.
+dashboard, or WP Engine's portal, in a browser you are signed in to) and
+publish those findings in the same issue.
 
 ## What it deliberately does not do
 
