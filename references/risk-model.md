@@ -21,8 +21,8 @@ breakdown. That breakdown is what makes a decision explainable to a client.
 | Security fix only, patch version | −2 |
 | Changelog is solely "compatibility with X" or translations | −2 |
 
-**Score > maxrisk (default 6), or any database migration, or WooCommerce
-itself ⇒ do not update.** It goes on the server-side `waitlist.json` (written
+**Score > maxrisk (default 6), or any database migration (one exception, below), or
+WooCommerce itself ⇒ do not update.** It goes on the server-side `waitlist.json` (written
 after the plan is approved, never in a dry run; update-run.md 1.1): slug,
 current version, target version, score, the factors that counted, date, what
 a human should check, and `recheck`: the date it gets looked at again.
@@ -35,6 +35,50 @@ a human should check, and `recheck`: the date it gets looked at again.
 A newer version than the target makes an entry due earlier. Being due means it
 is researched and scored again (update-run.md 1.1). It approves nothing: every
 rule above still applies, and so does the plan gate.
+
+## A migration that does not run here
+
+A package can contain a migration for a feature that this site has switched off. Hard
+rule 6 is about migrations that run, but "it will not run" has to be shown, not
+assumed. **The site's owner decides**, for this plugin and this version, in this run.
+Never you, and never a yes from an earlier run, from an issue, or to the plan as a whole.
+
+While scoring (update-run.md 1.3), before you ask, all of these:
+
+1. **Read the new version's code**: its package, saved as `<slug>.zip` in the run
+   directory, or the ZIP the person brought. Never show the download address, it can
+   hold a licence key. The changelog is not enough. Find every place that starts a
+   migration, and the condition in front of it. In a dry run, read it on this
+   computer and upload nothing.
+2. **Show that the condition is false here**: the setting it reads and its value on
+   this site, read only.
+3. **Show that the update does not change that by itself**: not on activation, not on
+   the first admin page, not in a scheduled task.
+4. **Name what it would change**: the table, option or version number.
+
+One of them missing or unclear, or no package to read → it counts as a migration that
+runs: waitlist, no question asked. All four → ask the owner (update-run.md 1.6), with
+the setting, its value, and what happens when somebody switches the feature on later.
+No yes → waitlist. The +4 stays in the score, and `maxrisk` still applies. WooCommerce
+itself is never part of this.
+
+With a yes:
+
+- **Install exactly the ZIP you read**, checked and installed as in manual-updates.md
+  section 4, steps 3 and 4, with the same checksum. A vendor can replace a package
+  without a new version number. Not possible, such as in the host's portal → waitlist.
+- Right before it, read the setting of point 2 again. Changed or not readable → do not
+  install, and waitlist the whole group. Members of it that already landed go back as in
+  update-run.md 2b, category A, after the migration probe below.
+- **A migration probe is mandatory**: it reads what point 4 names, and is part of the
+  frozen set. No stable value at baseline → waitlist the unit and its group; the run
+  goes on without them.
+- After the install, read it before anything else, and with every later measurement of
+  this run. Changed or not readable → **stop the run** and call the human. Restore
+  neither the database nor the files, of this plugin or its group: the old code may not
+  understand the new data. This goes before every rollback rule.
+- Put in the report that switching the feature on starts the migration, and that a
+  backup belongs before it.
 
 ## Release age
 

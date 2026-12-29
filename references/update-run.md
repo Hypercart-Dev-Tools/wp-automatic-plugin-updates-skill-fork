@@ -14,7 +14,8 @@ apply throughout and override everything here.
 commands. Say so in the plan and the report. In the loop, each unit gets its
 snapshot and the check of it, the measurement (steps 3 and 4) and a `dryrun`
 history line. Nothing was installed, so steps 2b, 5 and 6 do not apply: **a
-dry run never rolls back**, retries or touches the waitlist. A difference
+dry run never rolls back**, retries an update or touches the waitlist. The one repeat
+of a killed probe (probes.md) still applies. A difference
 between two measurements is something to report.
 
 Persistent files on the server (the system's memory between runs):
@@ -686,6 +687,8 @@ linked group — updating the rest alone is the untested combination this
 section exists to prevent. A hold never writes a waitlist entry, and closing
 an issue never clears one. Inactive plugins and themes are never units,
 whatever a request or an advisory says.
+A migration that is **proven** not to run here (risk-model.md) stays in the plan, with
+its whole group, until the owner's own yes or no in 1.6.
 
 ### 1.5b Re-check core after exclusions
 
@@ -707,6 +710,11 @@ stay blocked. List also who is updated by hand, in the portal or never, and
 what the person has to bring for it. Say whether the database backup (0.3) is confirmed; without it
 nothing is updated. **Wait for explicit approval before changing anything.** This gate is never skipped, not even on
 a repeat run.
+
+**A migration that would not run here** is a question of its own for the site's owner,
+with its proof, **before** the plan is approved. A yes to the plan does not answer it.
+No → the unit and its whole group go to the waitlist, 1.5b is repeated, and the plan
+is shown again.
 
 **First the batch before this one.** On a site with a campaign, read its batch
 lines. A batch that was updated but not tested by a person → say so and ask before
@@ -736,8 +744,8 @@ evidence is shown beside the plan, marked "for you only".
 ## Phase 2 — Baseline
 
 Assemble the probe set per [probes.md](probes.md): the core set (P1–P4, plus
-P5–P8 when WooCommerce is active) plus any extra probes the changelogs call
-for. Freeze the set, run the double baseline, apply the core-probe gate.
+P5–P8 when WooCommerce is active), the exposure extras P12 and P13, plus any
+extra probes the changelogs call for. Freeze the set, run the double baseline, apply the core-probe gate.
 
 ---
 
@@ -797,6 +805,9 @@ run directory — you need it in step 2b. Dry run: skip steps 2 and 2b.
 
 **2b. Did the update actually land?**
 
+A unit with a migration probe (risk-model.md): run that probe first, before anything
+below and before any rollback. It decides whether a rollback is allowed at all.
+
 Do not trust the exit code — `wp plugin update` regularly reports success
 while nothing happened (an expired license often just prints "plugin is
 already up to date"). Verify with P3 that the installed version is **exactly**
@@ -805,16 +816,25 @@ opposite actions:
 
 | Kind | Recognition | Action |
 |---|---|---|
-| **A. Nothing happened** | old version still runs, plugin dir intact | do **not** roll back this plugin (nothing to roll back), waitlist, next unit. Other members of its linked group already landed → roll **those** back (6a) and compare with the baseline: the group moves together or not at all (1.5) |
-| **B. Stranded halfway** | dir missing, empty, missing files, or plugin gone from the list | **roll back immediately** from the snapshot, then waitlist |
+| **A. Nothing happened** | old version still runs, files the same as in the snapshot | do **not** roll back this plugin (nothing to roll back), waitlist, next unit. Other members of its linked group already landed → roll **those** back (6a) and compare with the baseline: the group moves together or not at all (1.5) |
+| **B. Stranded halfway** | dir missing or empty, files partly replaced, files missing that the plugin needs, or plugin gone from the list | **roll back immediately** from the snapshot, then waitlist |
 
-When unsure, compare the directory's file count against the snapshot:
+Compare with the snapshot after **every** update, also when the target version is there:
 
 ```bash
-ssh <alias> "ls -1 <wproot>/wp-content/plugins/<slug> 2>/dev/null | wc -l"
+ssh <alias> 'bash -s' <<'SH'
+diff -rq <workdir>/<RUNID>/<slug>@<old-version> <wproot>/wp-content/plugins/<slug>; echo "exit=$?"
+SH
 ```
 
-Far lower or zero ⇒ category B.
+- Old version, `exit=0` → A. Old version and differences → partly replaced, so B,
+  unless they are only the plugin's own cache or log files.
+- Target version → `differ` is normal. Look at what exists `Only in` the snapshot.
+  Fewer files prove nothing by themselves: vendors drop tests, developer files and old
+  libraries. B when the main file is gone, or a file that the installed code still
+  loads (search the installed folder for its name).
+- `exit=2`, or in doubt → B. `wp plugin verify-checksums` does not settle it: it does
+  not report a missing file.
 
 Common causes of category A — record which applies, because it decides who
 fixes it: expired/missing **license** (search the saved output for `license`,
@@ -869,9 +889,24 @@ window, not the plugin: measure again after it before you classify.
 
 | Type | Example | Action |
 |---|---|---|
-| **Hard** | status changes, new fatal, plugin deactivated, payment method gone, probe went from value → `unavailable` | roll back immediately |
+| **Hard** | status changes, new fatal, plugin deactivated, payment method gone, a core probe or core extra went from value → `unavailable` (any other probe: report it as not measured) | roll back immediately |
 | **Expected** | the changelog predicted this change | log as confirmation, continue |
 | **Unexpected, not fatal** | price formatting changes, extra field name | do **not** roll back; waitlist for a human |
+
+**Whose difference is it?** Read what changed before you blame the current unit: the
+option, file, address or plugin name in it. Some plugins finish their update only
+when an admin page is loaded, so the change shows up one unit late. When a difference
+that is **not hard** clearly belongs to an earlier unit of this run: change the
+`result` in that unit's history line of this run to `flagged`, waitlist that plugin,
+and name it in `diffs` of the current line too. The current unit is judged on the
+rest. A **hard** difference always counts against the current unit: roll it back, and
+if the baseline does not come back, stop.
+
+**A new public page or REST address** (P12, P13) follows this rule, not the "status
+changes" in the table. It gives visitors customer, order or account data, or lets them
+change something without a check of its own → **hard**, even when the changelog
+announces it. Otherwise it is "unexpected", or "expected" when the changelog names it.
+Say in the report what it shows and to whom; the site's owner decides whether it stays.
 
 **6a. On hard failure — roll back**
 
@@ -1060,6 +1095,8 @@ result in the campaign, as approved in 1.6 (campaign.md step 5).
 - No confirmed database backup that counts when the first real update is due (0.3)
 - A core probe that returns empty/`null`/error at baseline (probes.md gate)
 - A rollback that does not restore the baseline
+- After an install, a migration probe that changed or cannot be read: no rollback
+  either (risk-model.md)
 - Two units rolled back in a row
 - A fatal that persists after a rollback
 - Less than 2 GB of disk space
