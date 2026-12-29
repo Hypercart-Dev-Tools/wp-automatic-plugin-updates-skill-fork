@@ -327,7 +327,8 @@ updates". The command then puts the old list back: show it to the user, marked a
 old, and stop before the plan. Staging copies often block outside connections
 (`WP_HTTP_BLOCK_EXTERNAL` in `wp-config.php`), usually on purpose, so that a copy
 does not talk to payment or marketing services. Do not lift or bypass that without
-the user's yes to that exact change. The check covers WordPress.org. Commercial
+the user's yes to that exact change: troubleshooting.md, "A site that blocks the
+update servers", opens them for these commands only. The check covers WordPress.org. Commercial
 plugins ask their own servers, and a failure there stays invisible: no offer for
 one of them is no proof that it is up to date.
 
