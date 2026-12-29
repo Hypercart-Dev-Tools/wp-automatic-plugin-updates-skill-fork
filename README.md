@@ -121,8 +121,10 @@ For sites where you switch it on, the skill also keeps one active issue in the
 site's own private GitHub repository, its update campaign: what the last run
 did, what is left for a person, what someone has asked to be updated, what is
 on hold, and — if you also connect a vulnerability-monitoring account — which
-installed plugins, themes or core carry a critical or known-exploited
-vulnerability (including ones with no update offered). Your team's issues are the record of requests and holds; the
+installed plugins, themes or core carry a critical, known-exploited or
+high-severity vulnerability (including ones with no update offered). Next to each
+component's worst flaw it shows whether the update can touch the checkout, and each
+batch gets one sentence that weighs the two. Your team's issues are the record of requests and holds; the
 server keeps the record of what was done. The plan makes no change to
 WordPress — it writes that one issue and its comments, and notes in your
 local site config who you approved to read it — so it is the one part you
@@ -198,7 +200,8 @@ second, separate setting. For a site that has opted in, this fork adds:
   WordPress core. It runs with each plan refresh and
   again at the start of each update run. Among the updates that
   are free to move, one that fixes a critical or known-exploited finding
-  goes before requested updates, and those before routine ones. The existing
+  goes first, then those that fix a high-severity finding or were requested, then
+  routine ones. The existing
   rules still come first: core is last, plugins that belong together move
   together, and an update that is held or still blocked on the waitlist stays
   out. Every update still
@@ -223,9 +226,9 @@ holds in the tracker, run history and the waitlist on the server — and
 neither overwrites the other. Where they disagree, the plan says so.
 
 This part is new and has not yet had the production mileage described above.
-The API is asked two separate questions — which findings are critical, and
-which are known to be exploited. The first time it is used on a monitoring
-account, compare each of the two counts with what the provider's dashboard
+The API is asked three separate questions — which findings are critical, which
+are known to be exploited, and which are high. The first time it is used on a
+monitoring account, compare each of the three counts with what the provider's dashboard
 shows for the same site. Until a count has matched, the plan marks that part
 of its coverage as unknown.
 

@@ -4,7 +4,8 @@ A priority plan is a **read-only review** of one site, published in that
 site's one active campaign issue ([campaign.md](campaign.md)). It answers three questions
 every two weeks, in the place the team already works:
 
-- Which installed components carry a critical or known-exploited vulnerability?
+- Which installed components carry a serious vulnerability, and does fixing it
+  touch the checkout?
 - What has someone asked to be updated?
 - What is on hold, and why?
 
@@ -227,7 +228,8 @@ All sources produce the same row per advisory:
 | lookup failed | authentication, network or server error |
 | checked | a complete, validated lookup — only this state allows "no advisory" to be read as clean |
 
-Screening is several retrievals (critical severity, known exploited). A
+Screening is several retrievals (critical severity, known exploited, high
+severity). A
 component's coverage is the **worst** state any of them left it in: it is
 `checked` only when every retrieval completed, each has been validated on
 this account, and the source's version for the component matches step 1. A
@@ -236,9 +238,17 @@ advisory came back for it. Positive findings are always kept, whatever the
 coverage of the rest, and a failed or partial lookup is never reported as
 clean.
 
-**What counts.** Keep an advisory when its severity is **Critical** (displayed
-label, or a displayed score ≥ 9.0) or it is **known exploited**. Report the
-two tests separately — known-exploited is broader than critical severity.
+**What counts.** An advisory *qualifies* when its severity is **Critical**
+(displayed label, or a displayed score ≥ 9.0) or it is **known exploited**,
+whatever its severity. Report the two tests separately — known-exploited is
+broader than critical severity.
+
+An advisory that is **High** (displayed label, or a displayed score of 7.0 to 8.9)
+and not known exploited is kept as well. It is shown and moves a component up, but
+it never makes a P0. Anything lower that is not known exploited is left out.
+
+A site validated before high severity was read has no date for that retrieval in
+its entry: it is `unknown` until it has been compared once, with every source.
 
 ### 3a. Source: `patchstack-app-api`
 
@@ -276,9 +286,10 @@ paginate on it and do not read it as "no advisories".
 
 - **Site match.** Zero or several sites matching the URL → stop screening
   (`lookup failed`), do not pick one.
-- **Two retrievals**, unioned by `vuln_id`: critical severity
-  (`selectedSeverity:["Critical"]`), and known exploited
-  (`isExploited:true`, `selectedSeverity:[]`).
+- **Three retrievals**, unioned by `vuln_id`: critical severity
+  (`selectedSeverity:["Critical"]`), known exploited
+  (`isExploited:true`, `selectedSeverity:[]`), and high severity
+  (`selectedSeverity:["High"]`).
 - **All pages.** Keep requesting until a page returns fewer than `perPage`
   rows. A short page ends *that* retrieval only.
 - **Join.** Advisory rows carry no slug or installed version; inventory rows
@@ -298,8 +309,8 @@ documented. Until checked once, coverage for those retrievals is `unknown`.
 To validate: compare the count from each retrieval with what the user sees in
 the provider's own dashboard for the same site, and note in the site's entry
 that it matched, per retrieval (`# screening validated
-(patchstack-app-api): critical <date>, exploited <date>`). These three calls are a first investigation, not proof of
-completeness.
+(patchstack-app-api): critical <date>, exploited <date>, high <date>`). These three calls are a first
+investigation, not proof of completeness.
 
 ### 3b. Source: `patchstack-dashboard`
 
@@ -317,11 +328,11 @@ to the provider; this skill never installs anything to make it so.
   ≥ 9.0.
 - A component installed but absent from the dashboard → coverage `unknown`.
   Record the dashboard's last-sync time when shown.
-- **First use on an account**: show the user the critical and the exploited
-  findings you read, each with its count, and have them compare both with the
+- **First use on an account**: show the user the critical, the exploited and the
+  high findings you read, each with its count, and have them compare them with the
   page. Until they confirm, coverage is `unknown`. Then note it in the site's
   entry (`# screening validated (<source>): critical <date>, exploited
-  <date>`). It does not count for another source.
+  <date>, high <date>`). It does not count for another source.
 - This route breaks when the page layout changes, and it needs the user at the
   computer: a scheduled refresh records `lookup failed`. Prefer 3a when it is
   available.
@@ -423,18 +434,20 @@ plan never contains a risk score.
 | Tier | When |
 |---|---|
 | **P0** | A qualifying advisory, **and** affirmative evidence that the offered version fixes it: `fixed in` is known, the offered version is ≥ `fixed in`, and it is on the branch the advisory describes — **and** no blocker below applies. |
-| **P0-blocked** | A qualifying advisory in every other case: no update offered · `fixed in` empty or not shown, even when an update is offered ("no fix confirmed") · offered version below `fixed in` · branch unclear ("fix not confirmed for this branch") · component is inactive · component is a theme · on `waitlist.json` · never updated, because it was changed for this site (manual-updates.md) · open hold (name the issue) · member of a linked group that is held, waitlisted or never updated · stopped by a hard rule. A human decides: mitigate, deactivate, remove, replace, or lift the hold. |
-| **P1** | Requested in a site issue, no qualifying advisory. |
+| **P0-blocked** | A qualifying advisory in every other case: no update offered · `fixed in` empty or not shown, even when an update is offered ("no fix confirmed") · offered version below `fixed in` · offered version fixes only some of them · branch unclear ("fix not confirmed for this branch") · component is inactive · component is a theme · on `waitlist.json` · never updated, because it was changed for this site (manual-updates.md) · open hold (name the issue) · member of a linked group that is held, waitlisted or never updated · stopped by a hard rule. A human decides: mitigate, deactivate, remove, replace, or lift the hold. |
+| **P1** | Requested in a site issue, or a High advisory; no qualifying advisory. Every blocker listed under P0-blocked applies here too, group exclusions included, and is shown. |
 | **Routine** | An update is offered, nothing else applies. |
 | **Held** | Open hold, no qualifying advisory. |
 
-A *qualifying advisory* is one kept by step 3: critical severity **or** known
-exploited. P0 and P0-blocked take precedence over P1 and Held for both.
+Step 3 says which advisories qualify. With several, P0 needs an offered version that
+fixes every qualifying one. P0 and P0-blocked take precedence over Held, and Held
+over P1.
 
 Rules that override the table:
 
 - **A hold never hides a critical advisory.** Held + critical is P0-blocked,
-  with the hold issue named.
+  with the hold issue named; so is held + known exploited. Held + High that is not
+  known exploited stays Held, with the flaw in the Security column.
 - **Inactive plugins and themes are never update units.** The update loop's
   rollback re-activates a plugin, and theme updates are out of scope. A
   critical advisory on either is P0-blocked with "manual action".
@@ -462,6 +475,23 @@ A waitlist entry that is due (update-run.md 1.1: its `recheck` date has
 passed, a newer version is offered, or it has no date) shows "re-check due"
 in its blocker. It is still blocked here. Only an update run re-checks it.
 
+### Security against checkout
+
+Every row shows two things next to each other, so that a person can weigh them:
+
+- **Security** — one advisory kept in step 3: a qualifying one that the offered
+  version leaves open goes first, then known exploited, Critical, High, each with the
+  highest score first. Show severity as displayed, exploited (yes, no or not shown,
+  as the source says), fixed in or "no confirmed fix", the link, and "+N more".
+  None kept: `nothing high, critical or exploited` when the coverage is `checked`,
+  otherwise `not checked`.
+- **Checkout impact** — `direct`, `indirect`, `none` or `unknown`, from
+  [risk-model.md](risk-model.md) §Checkout impact. It says what to test. It is not
+  the risk score and changes no tier.
+
+Under the table, each batch gets one line that says what this means together
+([campaign.md](campaign.md) step 7).
+
 ---
 
 ## 5. Publish — in the site's one active campaign
@@ -488,12 +518,13 @@ Host updates: active, next run <when>. Last run <YYYY-MM-DD>: N updated, N faile
 > Vulnerability screening unavailable for N components.        ← only when true
 > N hold issues could not be matched to a component.           ← only when true
 
-| Batch | Urgency | Component | Installed → offered | Advisory | Blocker | Site issues |
-|---|---|---|---|---|---|---|
-| 1 | P0 | example-forms (plugin) | 2.1.0 → 2.1.4 | Critical 9.8 · fixed in 2.1.3 · [advisory](…) | — | — |
-| — | P0-blocked | example-gallery (plugin, inactive) | 1.4.0 → — | Critical 9.1 · no fix | inactive — remove or update manually | — |
+| Batch | Urgency | Component | Installed → offered | Security | Checkout impact | Blocker | Site issues |
+|---|---|---|---|---|---|---|---|
+| 1 | P0 | example-forms (plugin) | 2.1.0 → 2.1.4 | Critical 9.8 · exploited: no · fixed in 2.1.3 · [advisory](…) | indirect | — | — |
+| — | P0-blocked | example-gallery (plugin, inactive) | 1.4.0 → — | Critical 9.1 · exploited: not shown · no confirmed fix · [advisory](…) | none | inactive — remove or update manually | — |
 
 **Batch 1** (example-forms): proposed.
+Security: critical, fix available. Checkout: indirect. Decision: update first; a person opens the cart and the checkout before the next batch.
 
 ## Updated by hand
 
@@ -512,7 +543,7 @@ Host updates: active, next run <when>. Last run <YYYY-MM-DD>: N updated, N faile
 - example-cache (plugin): source out of date (shows 1.2.0, installed 1.3.0)
 
 Also installed, not ranked: must-use and drop-in components (N).
-Checked and clear: N components. Screening coverage unknown: N components.
+Checked, nothing high, critical or exploited: N components. Screening coverage unknown: N components.
 <!-- /update-campaign -->
 ```
 
@@ -538,7 +569,7 @@ exploit detail beyond the advisory link.
 history:
 
 ```
-Refreshed <YYYY-MM-DD>: N critical, N requested, N held.
+Refreshed <YYYY-MM-DD>: N critical or exploited, N other high, N requested, N held.
 ```
 
 ---
@@ -593,7 +624,8 @@ reported, not decided.
 ## Worked examples
 
 Synthetic data. Site `shop`, repo `acme/shop-site`, hold label `update-hold`,
-request label `plugin-update`.
+request label `plugin-update`. The rows are shortened to what each example is about;
+the issue always shows every column of step 5.
 
 **1. Critical, the offered update fixes it.** `example-forms` 2.1.0, offered
 2.1.4; advisory Critical 9.8, fixed in 2.1.3, same 2.x branch.
@@ -621,6 +653,13 @@ issue #58 requests it.
 advisory Critical 9.2, `fixed in` empty.
 → `P0-blocked · blocker: no fix confirmed` — an offered update is not
 evidence of a fix.
+
+**4d. High, on a payment plugin.** `example-gateway` 3.2.0, offered 3.2.2;
+advisory High 8.1, not known exploited, fixed in 3.2.1. It is a payment gateway.
+→ `P1 · example-gateway (plugin) · 3.2.0 → 3.2.2 · High 8.1 · fixed in 3.2.1 · checkout: direct · blocker —`
+— **not** P0. Once it is in a batch: "Security: high, fix available. Checkout:
+direct. Decision: update first; a person tests the checkout before the next
+batch."
 
 **5. Critical on an inactive plugin, and on a theme.** `example-gallery`
 inactive, Critical 9.1; theme `example-theme`, Critical 9.6, update offered.
@@ -650,12 +689,12 @@ retrieval as site-wide; the issue is still published.
 "hold covers one member of a linked group". The update run treats the whole
 group as excluded and writes no waitlist entry for it.
 
-**10. Partial coverage.** Screening validated for critical severity, never
-validated for known-exploited on this account; the known-exploited retrieval
+**10. Partial coverage.** Screening validated for critical and high severity,
+never validated for known-exploited on this account; the known-exploited retrieval
 returns an empty list.
-→ critical findings shown; every component's coverage is `unknown`; footer
+→ critical and high findings shown; every component's coverage is `unknown`; footer
 "Screening coverage unknown: N components"; "Screening gaps" names the
-unvalidated retrieval; nothing is counted as "checked and clear".
+unvalidated retrieval; nothing is counted as "checked".
 
 **11. Audience changed.** Stored `[alice, bob]`; current list
 `[alice, bob, client-carol]`.

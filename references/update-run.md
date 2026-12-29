@@ -523,7 +523,7 @@ Forminator example). Search externally when:
 - the text mentions security, breaking, removed, deprecated, renamed, or a migration
 - the plugin is on the critical path and the description is vague
 - there is an `upgrade_notice`
-- today's screening has a critical or known-exploited finding for it: open the
+- today's screening has a critical, known-exploited or high finding for it: open the
   advisory, and check that the target really contains the fix. Fixed version
   unclear, or the sources disagree → say so in the plan; do not count the update
   as the fix
@@ -622,8 +622,8 @@ with its own. Every score is presented as its list of counted factors.
   nothing else. Full precedence: core last → linked groups stay whole →
   "compatibility with X" before X → then, among the remaining units, one
   whose update fixes a critical or known-exploited advisory first → then
-  units requested in a site issue → and only then low risk before high. So a
-  higher-risk critical fix goes ahead of a lower-risk routine update. Urgency lifts no risk exclusion and no hard
+  units whose update is confirmed to fix a High advisory, or that a site issue requests → and
+  only then low risk before high. So a higher-risk critical fix goes ahead of a lower-risk routine update. Urgency lifts no risk exclusion and no hard
   rule; a critical advisory on a unit you may not update is a human
   trade-off (risk-model.md), shown in the plan.
 

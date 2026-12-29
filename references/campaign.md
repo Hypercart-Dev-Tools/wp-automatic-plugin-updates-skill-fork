@@ -255,7 +255,7 @@ Not finished: example-shop, example-shop-pro
 
 **Then update "Where this stands"** in the block with step 3: take the
 current block and change only the lines "Last update run" and "Left for a
-person", the batch lines and the "Batch" column as
+person", the batch and decision lines and the "Batch" column as
 approved in this run (step 7), and the "Updated by hand"
 table when the list on the server changed. They describe the published run with the **latest RUNID**, which after
 a late retry need not be yours. The rest of the table stays as reviewed; the next refresh
@@ -317,7 +317,7 @@ update-run.md 1.4, and let the user change it:
 
 | Batch | What goes in |
 |---|---|
-| **1** | updates that close a critical or exploited flaw, requested ones, and low-risk ones (score up to 3) |
+| **1** | updates that close a critical, exploited or high-severity flaw, requested ones, and low-risk ones (score up to 3) |
 | **2** | everything else within `maxrisk`; checkout, payment and shipping plugins that are not urgent |
 | **3 and on** | only when a batch would have more than about five updates |
 | **Core** | WordPress itself, in the last batch, last |
@@ -333,12 +333,41 @@ update-run.md 1.4, and let the user change it:
   the rest gets its batch in the update run.
 
 **In the issue**, the table has a "Batch" column, and below it one line per batch
-with its components. The lines are also written when there is no table yet:
+with its components, followed by its decision line. The lines are also written when
+there is no table yet:
 
 ```markdown
 **Batch 1** (example-forms, example-cache): approved <YYYY-MM-DD>, updated <YYYY-MM-DD>, tested by <name> <YYYY-MM-DD>: fine.
-**Batch 2** (example-crm): proposed. Starts after batch 1 is tested.
+Security: critical, fix available. Checkout: indirect. Decision: update first; a person opens the cart and the checkout before the next batch.
+
+**Batch 2** (example-gateway): proposed. Starts after batch 1 is tested.
+Security: nothing high, critical or exploited. Checkout: direct. Decision: no confirmed security gain; update when a person can test the checkout right after.
 ```
+
+**The decision line** puts the security gain next to the checkout risk. During a run
+it uses what this run verified today, otherwise every advisory the refreshed plan
+kept (priority-plan.md step 3) and whether the offered version fixes it, also those
+that the table only counts as "+N more". A batch has a *confirmed fix* when at least one of its
+updates is confirmed to fix a known exploited, critical or high flaw.
+
+| Batch | Highest checkout impact | Decision |
+|---|---|---|
+| confirmed fix | direct or unknown | update first; a person tests the checkout before the next batch |
+| confirmed fix | indirect | update first; a person opens the cart and the checkout before the next batch |
+| confirmed fix | none | update first; a person checks the site before the next batch |
+| no confirmed fix | direct or unknown | no confirmed security gain; update when a person can test the checkout right after |
+| no confirmed fix | indirect or none | normal order |
+
+- "Security:" names the worst flaw the batch fixes. Then, when there are any, and by
+  name: "no confirmed fix: example-map" and "not checked: example-cache". A flaw
+  without a fix still needs a person's decision; this update does not solve it.
+- "Tests the checkout": a product in the cart, then address, shipping and payment
+  options, without placing an order. A site without a checkout: `none` everywhere.
+- One component makes the whole batch look risky → propose a batch of its own.
+- "Update first" is about the order, within update-run.md 1.4: core stays last. It
+  approves nothing and skips no gate. When the user decides differently, write their
+  decision instead, and keep it at a refresh; when new facts no longer fit it, show
+  them.
 
 The states are *proposed*, *approved*, *updated*, *tested*. "Tested" is written
 only when a person said so, with the name and date they want there.
