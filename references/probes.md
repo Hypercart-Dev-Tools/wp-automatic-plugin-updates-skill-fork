@@ -300,7 +300,9 @@ rm -f "$t"
 
 Status, type, and for a page that exists its checksum. A site can answer every
 address with `200` and a normal page: the type `text/html` shows that. The list holds
-the known names; a changelog that names another public address on this site adds it.
+the known names. Add an address that a changelog names only when its code shows that
+requesting it just reads; in doubt, report it as not measured. REST addresses belong
+to P13, never here.
 
 ### P13 `rest_routes`
 

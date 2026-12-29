@@ -14,7 +14,8 @@ apply throughout and override everything here.
 commands. Say so in the plan and the report. In the loop, each unit gets its
 snapshot and the check of it, the measurement (steps 3 and 4) and a `dryrun`
 history line. Nothing was installed, so steps 2b, 5 and 6 do not apply: **a
-dry run never rolls back**, retries or touches the waitlist. A difference
+dry run never rolls back**, retries an update or touches the waitlist. The one repeat
+of a killed probe (probes.md) still applies. A difference
 between two measurements is something to report.
 
 Persistent files on the server (the system's memory between runs):
@@ -1094,7 +1095,8 @@ result in the campaign, as approved in 1.6 (campaign.md step 5).
 - No confirmed database backup that counts when the first real update is due (0.3)
 - A core probe that returns empty/`null`/error at baseline (probes.md gate)
 - A rollback that does not restore the baseline
-- A migration probe that changed or cannot be read: no rollback either (risk-model.md)
+- After an install, a migration probe that changed or cannot be read: no rollback
+  either (risk-model.md)
 - Two units rolled back in a row
 - A fatal that persists after a rollback
 - Less than 2 GB of disk space

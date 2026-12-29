@@ -67,9 +67,12 @@ With a yes:
 - **Install exactly the ZIP you read**, checked and installed as in manual-updates.md
   section 4, steps 3 and 4, with the same checksum. A vendor can replace a package
   without a new version number. Not possible, such as in the host's portal → waitlist.
-- Right before it, read the setting of point 2 again. Changed → waitlist.
+- Right before it, read the setting of point 2 again. Changed or not readable → do not
+  install, and waitlist the whole group. Members of it that already landed go back as in
+  update-run.md 2b, category A, after the migration probe below.
 - **A migration probe is mandatory**: it reads what point 4 names, and is part of the
-  frozen set. No stable value at baseline → waitlist.
+  frozen set. No stable value at baseline → waitlist the unit and its group; the run
+  goes on without them.
 - After the install, read it before anything else, and with every later measurement of
   this run. Changed or not readable → **stop the run** and call the human. Restore
   neither the database nor the files, of this plugin or its group: the old code may not
