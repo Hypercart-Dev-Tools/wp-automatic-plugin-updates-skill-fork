@@ -21,6 +21,13 @@ a probe that writes anything is broken by definition.
 - `<LOGIN>` in a command is the site's login for a site with `site_login`, and
   nothing on any other site (setup.md 1b). It belongs in every request to the
   site's own pages, extra probes included.
+- **At most two WP-CLI commands at a time on one server**, everything you run there
+  counted together. Each one loads the whole site, about 260 MB on a large shop, and
+  a host kills what does not fit: exit code 137, often with empty output. That is no
+  value and no difference. Run that probe again, alone; killed again → it counts as a
+  dropped probe, and after an update as one that became `unavailable`. Several probes
+  may share one connection when one script runs them **one after another**, each with
+  its own label and exit code: that is still one measurement per probe.
 - Append `2>/dev/null` to every WP-CLI command whose output you parse —
   deprecation notices leak into output and pollute measurements.
 - For PHP, always use `wp eval-file -` fed by a local heredoc — never inline
@@ -133,6 +140,11 @@ it's hundreds, your normalisation is broken.
 Interpretation:
 - signature that wasn't there before ⇒ diff; `Fatal error`/`Parse error` ⇒ hard failure
 - known signature occurring more often ⇒ not a diff, that's traffic volume
+- a `Warning`, `Notice` or `Deprecated` in a file of the unit just updated, with the
+  same file and message as a known one and only another line number ⇒ not a diff when
+  the old line no longer appears after the settle time (update-run.md 0.2b): the
+  update moved the code. Note both line numbers. The old line still appears too ⇒ it
+  is a second place, so a diff. In any other file the line number counts
 - signature that disappears ⇒ note it; usually a fix
 
 ### P3 `active_plugins`
@@ -267,6 +279,58 @@ When a changelog adds a specific risk (shipping costs, VAT, forms, feeds),
 design an **additional** measurement — never a replacement for the core set.
 Extra probes follow the same rules, but a dropped extra probe does not stop
 the run: discard it, continue, and note it in the report.
+
+## Exposure extras — every run
+
+What an update can open to the public without breaking anything, so that no other
+probe sees it. Part of the frozen set. A dropped one does not stop the run: name it
+in the report as not measured.
+
+### P12 `public_files`
+
+```bash
+for p in robots.txt llms.txt llms-full.txt .well-known/security.txt .well-known/ai-plugin.json .well-known/ai-catalog.json .well-known/mcp.json; do
+  s=$(curl -q -s <LOGIN> -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' "<URL>/$p?cb=$RANDOM") || s='000 INCOMPLETE'
+  case "$s" in 200*) s="$s $(curl -q -s <LOGIN> -H 'Cache-Control: no-cache' "<URL>/$p?cb=$RANDOM" | cksum)";; esac
+  echo "$p $s"
+done
+```
+
+Status, type, and for a page that exists its checksum. A site can answer every
+address with `200` and a normal page: the type `text/html` shows that. The list holds
+the known names; a changelog that names another public address adds it.
+
+### P13 `rest_routes`
+
+```bash
+ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
+<?php
+$out = [];
+foreach ( rest_get_server()->get_routes() as $route => $handlers ) {
+    foreach ( $handlers as $h ) {
+        if ( empty( $h['methods'] ) || empty( $h['callback'] ) ) { continue; }
+        $check = $h['permission_callback'] ?? null;
+        $open  = empty( $check ) || '__return_true' === $check;
+        $out[] = implode( ',', array_keys( (array) $h['methods'] ) ) . ' ' . $route . ' ' . ( $open ? 'OPEN' : 'CHECKED' );
+    }
+}
+sort( $out );
+echo implode( "\n", array_unique( $out ) ) . "\n";
+PHP
+```
+
+Every REST address of the site, and whether WordPress lets everybody in. Hundreds of
+lines are normal: save them in the run directory and compare, never read them one by
+one. Only what is new, or went from `CHECKED` to `OPEN`, needs a look:
+
+- `OPEN` → read in the installed code what it returns or does.
+- `CHECKED` → there is a check, which does not prove that it refuses a visitor. Read
+  that function. For a `GET` address without a placeholder such as `(?P<id>…)`,
+  confirm it from outside with one request, with `<LOGIN>` but without a WordPress
+  login: `401` or `403` is a refusal, unless it carries `www-authenticate: Basic`,
+  which is the site's own password. Never send `POST`, `PUT`, `PATCH` or `DELETE`.
+
+What to do with a new page or address: update-run.md, step 5.
 
 ## Core extras — when the run has a core unit
 

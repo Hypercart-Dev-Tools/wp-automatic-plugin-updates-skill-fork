@@ -680,7 +680,7 @@ the base), then the add-on. Measure only after the last member.
 **Apply the exclusions here**, now that groups are known: everything still
 blocked (1.1); every plugin marked `never`, or waiting for the user's answer
 about it (manual-updates.md); everything this run itself puts on the waitlist (no package, a
-migration, WooCommerce, a score over `maxrisk`); and on a site with
+migration without the owner's yes that risk-model.md describes, WooCommerce, a score over `maxrisk`); and on a site with
 `github.repo` also every open GitHub hold. The lists are added together. One excluded member excludes its whole
 linked group — updating the rest alone is the untested combination this
 section exists to prevent. A hold never writes a waitlist entry, and closing
@@ -701,7 +701,8 @@ other unit.
 
 Show the user the plan: order, per-plugin score with counted factors, the
 channel, the core unit (target, type, score with factors — or why there is
-none), and what goes to the waitlist with reasons and re-check dates. List
+none), every migration that would not run here, with its proof and as a question of
+its own (risk-model.md), and what goes to the waitlist with reasons and re-check dates. List
 re-checked entries separately: the old reason, and why they may move now or
 stay blocked. List also who is updated by hand, in the portal or never, and
 what the person has to bring for it. Say whether the database backup (0.3) is confirmed; without it
@@ -736,8 +737,8 @@ evidence is shown beside the plan, marked "for you only".
 ## Phase 2 — Baseline
 
 Assemble the probe set per [probes.md](probes.md): the core set (P1–P4, plus
-P5–P8 when WooCommerce is active) plus any extra probes the changelogs call
-for. Freeze the set, run the double baseline, apply the core-probe gate.
+P5–P8 when WooCommerce is active), the exposure extras P12 and P13, plus any
+extra probes the changelogs call for. Freeze the set, run the double baseline, apply the core-probe gate.
 
 ---
 
@@ -806,15 +807,22 @@ opposite actions:
 | Kind | Recognition | Action |
 |---|---|---|
 | **A. Nothing happened** | old version still runs, plugin dir intact | do **not** roll back this plugin (nothing to roll back), waitlist, next unit. Other members of its linked group already landed → roll **those** back (6a) and compare with the baseline: the group moves together or not at all (1.5) |
-| **B. Stranded halfway** | dir missing, empty, missing files, or plugin gone from the list | **roll back immediately** from the snapshot, then waitlist |
+| **B. Stranded halfway** | dir missing, empty, files missing that the plugin needs, or plugin gone from the list | **roll back immediately** from the snapshot, then waitlist |
 
-When unsure, compare the directory's file count against the snapshot:
+When unsure, compare the **list** of files with the snapshot, not their number:
 
 ```bash
-ssh <alias> "ls -1 <wproot>/wp-content/plugins/<slug> 2>/dev/null | wc -l"
+ssh <alias> 'bash -s' <<'SH'
+S=<workdir>/<RUNID>/<slug>@<old-version>; L=<wproot>/wp-content/plugins/<slug>
+diff <(cd "$S" && find . -type f | sort) <(cd "$L" && find . -type f | sort)
+SH
 ```
 
-Far lower or zero ⇒ category B.
+`<` is gone, `>` is new. Fewer files prove nothing by themselves: vendors drop tests,
+developer files and old libraries (observed: 31 files became 22 in a good update).
+Category B when the folder is missing or empty, the main file is gone, or a file is
+gone that the installed code still loads. In doubt → B. `wp plugin verify-checksums`
+does not settle it: it says `Success` when a file is missing (WP-CLI 2.12).
 
 Common causes of category A — record which applies, because it decides who
 fixes it: expired/missing **license** (search the saved output for `license`,
@@ -872,6 +880,19 @@ window, not the plugin: measure again after it before you classify.
 | **Hard** | status changes, new fatal, plugin deactivated, payment method gone, probe went from value → `unavailable` | roll back immediately |
 | **Expected** | the changelog predicted this change | log as confirmation, continue |
 | **Unexpected, not fatal** | price formatting changes, extra field name | do **not** roll back; waitlist for a human |
+
+**Whose difference is it?** Read what changed before you blame the current unit: the
+option, file, address or plugin name in it. Some plugins finish their update only
+when an admin page is loaded, so the change shows up one unit late. It clearly
+belongs to an earlier unit of this run → handle that plugin by the table, and write
+the difference in `diffs` of the current line with that plugin's name in front. The
+current unit is judged on the rest. This is no way around a **hard** difference:
+roll back the current unit as below, and if the baseline does not come back, stop.
+
+**A new public page or REST address** (P12, P13) that the changelog does not name is
+"unexpected". Say in the report what it shows and to whom; the site's owner decides
+whether it stays. One that gives visitors customer, order or account data, or lets
+them change something without a check of its own, is **hard**.
 
 **6a. On hard failure — roll back**
 

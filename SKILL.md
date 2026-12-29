@@ -123,7 +123,10 @@ These override everything else, including user convenience. Never break them.
    even when the rest of the risk is low. The single exception is WordPress
    core's own `wp core update-db`, run explicitly inside the core unit
    (update-run.md, phase 3) after a database backup that counts for core
-   is confirmed. No plugin gets that exception.
+   is confirmed. No plugin gets that exception. A plugin that only contains a
+   migration, for a feature that is off on this site, is not decided by you: the
+   site's owner says yes or no, after every check in risk-model.md ("A migration
+   that does not run here"). Not proven → it counts as one that runs.
 7. **Never delete an old plugin snapshot at the end of a run.** It is the only
    rollback, and premium plugins often cannot be re-downloaded. Keep ≥ 30 days.
    The procedure makes no database dump: a backup is made with the host and
@@ -155,7 +158,7 @@ These override everything else, including user convenience. Never break them.
 |---|---|
 | [references/setup.md](references/setup.md) | Connecting a new site, fixing a broken connection |
 | [references/update-run.md](references/update-run.md) | Running an update (or dry run) on a configured site |
-| [references/probes.md](references/probes.md) | Called from the run: the P1–P8 measurement commands |
+| [references/probes.md](references/probes.md) | Called from the run: the measurement commands |
 | [references/risk-model.md](references/risk-model.md) | Called from the run: risk factor table and critical path |
 | [references/manual-updates.md](references/manual-updates.md) | Plugins updated by hand, in the host's portal, or never: the list the site remembers, and how each is done |
 | [references/troubleshooting.md](references/troubleshooting.md) | SSH problems, host-specific guidance, WP-CLI missing, common errors |

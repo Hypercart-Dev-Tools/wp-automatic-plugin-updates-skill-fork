@@ -21,8 +21,8 @@ breakdown. That breakdown is what makes a decision explainable to a client.
 | Security fix only, patch version | −2 |
 | Changelog is solely "compatibility with X" or translations | −2 |
 
-**Score > maxrisk (default 6), or any database migration, or WooCommerce
-itself ⇒ do not update.** It goes on the server-side `waitlist.json` (written
+**Score > maxrisk (default 6), or any database migration (one exception, below), or
+WooCommerce itself ⇒ do not update.** It goes on the server-side `waitlist.json` (written
 after the plan is approved, never in a dry run; update-run.md 1.1): slug,
 current version, target version, score, the factors that counted, date, what
 a human should check, and `recheck`: the date it gets looked at again.
@@ -35,6 +35,39 @@ a human should check, and `recheck`: the date it gets looked at again.
 A newer version than the target makes an entry due earlier. Being due means it
 is researched and scored again (update-run.md 1.1). It approves nothing: every
 rule above still applies, and so does the plan gate.
+
+## A migration that does not run here
+
+A package can contain a migration for a feature that this site has switched off. Hard
+rule 6 is about migrations that run, but "it will not run" has to be shown, not
+assumed. **The site's owner decides**, for this plugin and this version, in this run.
+Never you, and never a yes from an earlier run or from an issue.
+
+Before you ask, all of these:
+
+1. **Read the new version's code**: its package, downloaded and unpacked in the run
+   directory, or the ZIP the person brought. Never show the download address, it can
+   hold a licence key. The changelog is not enough. Find every place that starts a
+   migration, and the condition in front of it.
+2. **Show that the condition is false here**: the setting it reads and its value on
+   this site, read only.
+3. **Show that the update does not change that by itself**: not on activation, not on
+   the first admin page, not in a scheduled task.
+4. **Name what it would change**: the table, option or version number.
+
+One of them missing or unclear → it counts as a migration that runs: waitlist, no
+question asked. All four → put it in the plan as a question of its own, with the
+setting, its value, and what happens when somebody switches the feature on later.
+No yes → waitlist.
+
+The +4 stays in the score, and `maxrisk` still applies. WooCommerce itself is never
+part of this.
+
+With a yes, add an extra probe that reads what point 4 names, before and after. It
+changed → the migration ran after all: **stop the run** and call the human. Restore no
+database, and do not roll the files back on your own: the old code may not
+understand the new data. Put in the report that switching the feature on starts the
+migration, and that a backup belongs before it.
 
 ## Release age
 
