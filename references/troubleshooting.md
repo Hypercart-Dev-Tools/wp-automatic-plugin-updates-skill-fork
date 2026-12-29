@@ -87,8 +87,8 @@ with `bash -s` and `<<'SH'`, `wp eval '...'` is fine: nothing touches its quotes
   release — WordPress filters offers by the site's PHP version. Compare
   `https://api.wordpress.org/core/version-check/1.7/?php=<site php>` with
   the same URL without `php=`: if the release only appears without the
-  filter, raising PHP is a hosting action, not a technical one. Add
-  `--force-check` to the command: the check is cached 12 hours.
+  filter, raising PHP is a hosting action, not a technical one. Force
+  a fresh check first, as in update-run.md 1.1b: the answer is cached 12 hours.
 - `Error: Update failed: Could not copy file.` / `Could not create
   directory.` — permissions or disk. Run `wp core verify-checksums` before
   deciding whether anything partial landed.
@@ -150,11 +150,11 @@ followed the block.
    user can still update the copy outside it, or leave it as it is.
 2. Put it in the workdir, once the workdir passed the location check
    (update-run.md 0.1). Only `WRITTEN` and twice the same number pass. The command
-   never writes over an existing file or link: `cannot overwrite existing file` →
-   compare what is there with the template, and ask.
+   never writes over an existing file or link. No `WRITTEN` → compare what is there
+   with the template, and ask.
 
 ```bash
-ssh <alias> "umask 077; set -C; cat > <workdir>/allow-update-hosts.php && echo WRITTEN" < templates/allow-update-hosts.php
+ssh <alias> "umask 077; set -C; [ ! -L <workdir>/allow-update-hosts.php ] && cat > <workdir>/allow-update-hosts.php && echo WRITTEN" < templates/allow-update-hosts.php
 ssh <alias> "sha256sum <workdir>/allow-update-hosts.php"
 shasum -a 256 templates/allow-update-hosts.php   # on this computer
 ```

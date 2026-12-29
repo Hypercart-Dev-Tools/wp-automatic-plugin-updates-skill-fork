@@ -60,7 +60,7 @@ Stop and report if:
 **Are these this site's records?** Read before you write anything:
 
 ```bash
-case '<workdir>' in *//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
+case '<workdir>' in *[[:space:]]*|*//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
 ssh <alias> 'bash -s' <<'SH'
 W=<workdir>; P=$W
 while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
@@ -453,8 +453,24 @@ plan). Otherwise force a fresh check — the `update_core` transient is cached
 like the plugin one:
 
 ```bash
-ssh <alias> "cd <wproot> && wp core check-update --force-check --format=csv 2>/dev/null; wp core version --extra 2>/dev/null"
+ssh <alias> 'bash -s' <<'SH'
+cd <wproot> && wp eval '
+$seen = "NOT ASKED";
+add_action( "http_api_debug", function ( $r, $c, $t, $a, $url ) use ( &$seen ) {
+    if ( false === strpos( $url, "/core/version-check/" ) ) { return; }
+    $body = json_decode( wp_remote_retrieve_body( $r ), true );
+    $seen = is_wp_error( $r ) ? "FAILED: " . $r->get_error_code() : "ANSWERED " . wp_remote_retrieve_response_code( $r ) . ( isset( $body["offers"] ) ? "" : " WITHOUT A LIST" );
+}, 10, 5 );
+wp_version_check( array(), true );
+echo "core check: $seen\n";' 2>/dev/null
+wp core check-update --format=csv 2>/dev/null
+wp core version --extra 2>/dev/null
+SH
 ```
+
+Only `core check: ANSWERED 200` passes. After anything else the list is an old one:
+say "could not check for a core update", never "no core update", and there is no core
+unit this run.
 
 Empty list ⇒ no core unit this run. Otherwise the **newest** offered version
 is the target (never an intermediate one), and like a plugin target it is
@@ -917,8 +933,10 @@ score core again:
 **Preconditions:**
 
 ```bash
-ssh <alias> "cd <wproot> && wp core check-update --format=csv 2>/dev/null; wp core verify-checksums 2>&1 | tail -20"
+ssh <alias> "cd <wproot> && wp core verify-checksums 2>&1 | tail -20"
 ```
+
+And run the check of 1.1b once more: again only `core check: ANSWERED 200` passes.
 
 All of these must hold, else waitlist as blocked and skip the unit:
 

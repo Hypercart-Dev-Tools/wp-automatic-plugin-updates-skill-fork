@@ -15,9 +15,15 @@ if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 	return;
 }
 
+// wp-config.php often defines the same constant again. The first definition
+// counts; without this, every command would print a warning into its output.
+$wppu_handler = static function ( $level, $message ) {
+	return 0 === strpos( $message, 'Constant WP_ACCESSIBLE_HOSTS already defined' );
+};
+
 WP_CLI::add_hook(
 	'before_wp_config_load',
-	static function () {
+	static function () use ( $wppu_handler ) {
 		if ( defined( 'WP_ACCESSIBLE_HOSTS' ) ) {
 			WP_CLI::error( 'allow-update-hosts.php: something else already set WP_ACCESSIBLE_HOSTS.' );
 		}
@@ -34,16 +40,18 @@ WP_CLI::add_hook(
 			'woothemes-products.s3.amazonaws.com',
 		);
 		define( 'WP_ACCESSIBLE_HOSTS', implode( ',', $hosts ) );
-
-		// wp-config.php often defines the same constant again. The first
-		// definition counts; without this, every command would print a warning
-		// into its output. Only while wp-config.php loads.
-		set_error_handler(
-			static function ( $level, $message ) {
-				return 0 === strpos( $message, 'Constant WP_ACCESSIBLE_HOSTS already defined' );
-			},
-			E_WARNING | E_NOTICE
-		);
+		set_error_handler( $wppu_handler, E_WARNING | E_NOTICE );
 	}
 );
-WP_CLI::add_hook( 'after_wp_config_load', 'restore_error_handler' );
+
+// Only while wp-config.php loads. A handler that wp-config.php set itself stays.
+WP_CLI::add_hook(
+	'after_wp_config_load',
+	static function () use ( $wppu_handler ) {
+		$current = set_error_handler( $wppu_handler );
+		restore_error_handler();
+		if ( $current === $wppu_handler ) {
+			restore_error_handler();
+		}
+	}
+);
