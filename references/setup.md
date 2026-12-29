@@ -38,8 +38,9 @@ curl -q -s -o /dev/null -D - --max-time 30 <url> | grep -iE '^HTTP|^www-authenti
   customer data.
 
 **The login file.** It stays on this computer. The user makes it in their **own
-terminal**, not through you: they must not type the login into this conversation. Give them this block with `<host>` (the address without
-`https://`, a port or a path) and `<sitename>` filled in:
+terminal**, not through you: they must not type the login into this conversation.
+Give them this block with `<host>` (the address without `https://`, a port or a
+path) and `<sitename>` filled in:
 
 ```bash
 ( set +x; umask 077; F=~/.wp-plugin-updates/<sitename>.netrc.new; mkdir -p ~/.wp-plugin-updates
@@ -61,8 +62,8 @@ and the password never becomes visible to you:
 2. Never touch the switch or **Show**. No screenshot of this page, and do not
    read the password field, with a script neither.
 3. Say that the clipboard will be emptied, used and emptied again. On a yes, empty
-   it (`pbcopy </dev/null`; on Linux `wl-copy --clear`), then click **Copy password** once. If the click
-   fails, the clipboard stays empty and nothing else can be taken for the password.
+   it (`pbcopy </dev/null`; on Linux `wl-copy --clear`), then click **Copy
+   password** once. If the click fails, the clipboard stays empty and nothing else can be taken for the password.
 4. Run the block above yourself, with this in place of its second line (on Linux
    `wl-paste` and `wl-copy --clear`):
 
