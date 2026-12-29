@@ -42,7 +42,7 @@ terminal**, not through you: they must not type the login into this conversation
 `https://`, a port or a path) and `<sitename>` filled in:
 
 ```bash
-( set +x; umask 077; F=~/.wp-plugin-updates/<sitename>.netrc; mkdir -p ~/.wp-plugin-updates
+( set +x; umask 077; F=~/.wp-plugin-updates/<sitename>.netrc.new; mkdir -p ~/.wp-plugin-updates
 printf 'User name: '; IFS= read -r U; printf 'Password (not shown): '; IFS= read -rs P; echo
 for V in "$U" "$P"; do case "$V" in ''|'#'*|*[[:space:]\"\\]*) echo "NOT SAVED: empty, starts with #, or contains a space, a quote or a backslash"; exit;; esac; done
 printf 'machine %s login %s password %s\n' '<host>' "$U" "$P" > "$F" && chmod 600 "$F" && echo SAVED )
@@ -61,18 +61,16 @@ and the password never becomes visible to you:
 2. Never touch the switch or **Show**. No screenshot of this page, and do not
    read the password field, with a script neither.
 3. Say that the clipboard will be emptied, used and emptied again. On a yes, empty
-   it (`pbcopy </dev/null`), then click **Copy password** once. If the click
+   it (`pbcopy </dev/null`; on Linux `wl-copy --clear`), then click **Copy password** once. If the click
    fails, the clipboard stays empty and nothing else can be taken for the password.
-4. Run the block above yourself, with `<sitename>.netrc.new` as the file and this
-   in place of its second line (macOS; on Linux `wl-paste` and `wl-copy --clear`):
+4. Run the block above yourself, with this in place of its second line (on Linux
+   `wl-paste` and `wl-copy --clear`):
 
 ```bash
 U='<user name>'; P=$(pbpaste); pbcopy </dev/null
 ```
 
-5. Only after `SAVED`: run the test below with the `.new` file. `200` → rename it
-   to `<sitename>.netrc`. Anything else → delete the `.new` file, leave an existing
-   login file as it is, and have the user make it by hand.
+5. No `SAVED`, or the test below fails → the user makes the file by hand.
 
 While this protection is on, WP Engine keeps no page cache for the site. Results
 from such a staging copy say nothing about caching.
@@ -88,10 +86,13 @@ the login to that one host only and never over plain `http`, so `url` must start
 with `https://`. Use it for **every** request to the site's own pages, also when
 a command does not show it, and for no other address. Never add `-v`, `--trace`
 or `-L` to such a request: the first two print the login. Never copy the file to
-the server. Test it:
+the server.
+
+After `SAVED`, test the new file, and only then put it in place of an older one:
 
 ```bash
-curl -q -s -o /dev/null --max-time 30 -w '%{http_code}\n' <LOGIN> <url>
+cd ~/.wp-plugin-updates && C=$(curl -q -s -o /dev/null --max-time 30 -w '%{http_code}' --proto '=https' --netrc-file <sitename>.netrc.new <url>); echo "$C"
+[ "$C" = 200 ] && mv -f <sitename>.netrc.new <sitename>.netrc || rm -f <sitename>.netrc.new
 ```
 
 Only `200` proves the login. `401` → the file is missing, names a different host,

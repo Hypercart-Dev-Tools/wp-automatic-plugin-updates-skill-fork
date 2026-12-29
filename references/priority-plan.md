@@ -293,8 +293,8 @@ false, and whether advisories on inactive plugins are returned, is not
 documented. Until checked once, coverage for those retrievals is `unknown`.
 To validate: compare the count from each retrieval with what the user sees in
 the provider's own dashboard for the same site, and note in the site's entry
-that it matched, per retrieval (`# screening validated: critical <date>,
-exploited <date>`). These three calls are a first investigation, not proof of
+that it matched, per retrieval (`# screening validated
+(patchstack-app-api): critical <date>, exploited <date>`). These three calls are a first investigation, not proof of
 completeness.
 
 ### 3b. Source: `patchstack-dashboard`
@@ -313,6 +313,11 @@ to the provider; this skill never installs anything to make it so.
   ≥ 9.0.
 - A component installed but absent from the dashboard → coverage `unknown`.
   Record the dashboard's last-sync time when shown.
+- **First use on an account**: show the user the critical and the exploited
+  findings you read, each with its count, and have them compare both with the
+  page. Until they confirm, coverage is `unknown`. Then note it in the site's
+  entry (`# screening validated (<source>): critical <date>, exploited
+  <date>`). It does not count for another source.
 - This route breaks when the page layout changes, and it needs the user at the
   computer: a scheduled refresh records `lookup failed`. Prefer 3a when it is
   available.
@@ -324,8 +329,8 @@ For sites on WP Engine, also without a Patchstack account: the environment's
 (`https://my.wpengine.com/installs/<environment>/plugins_and_themes`). It marks
 components as "Security risk", with findings that link to Patchstack.
 
-- The rules of 3b hold: a session already signed in, read only, a scheduled
-  refresh records `lookup failed`. **Confirm the environment**: its domain must
+- The rules of 3b hold: a session already signed in, read only, confirmation on
+  first use, a scheduled refresh records `lookup failed`. **Confirm the environment**: its domain must
   equal the site's `url`.
 - Read every page of the Plugins tab and the Themes tab, and compare your row
   count with the one shown. Record the time under "Last refreshed"; the data can
@@ -342,11 +347,6 @@ components as "Security risk", with findings that link to Patchstack.
 - Not shown there: WordPress core and must-use plugins → `unknown`. "Up to date"
   is not a finding and not proof: premium and customized plugins carry it too.
   Offered versions come from step 1, never from this page.
-- **First use on an account**: show the user the critical and the exploited
-  findings you read, each with its count, and have them compare both with the
-  page. Until they confirm, coverage is `unknown`. Then note it in the site's
-  entry (`# screening validated (wpengine-portal): critical <date>, exploited
-  <date>`). It does not count for another source.
 
 ---
 
