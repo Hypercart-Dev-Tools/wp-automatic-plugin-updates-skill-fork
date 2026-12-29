@@ -108,12 +108,12 @@ ssh <alias> "cd <wproot>/wp-content/plugins/<slug> && grep -rnE 'wp_enqueue_scri
 
 This is a preview, cut off at 40 lines. A hit is a place to read, not a verdict: code
 for the admin area does not count, and code for another plugin counts only when that
-plugin is active here. Before "none", the description and the code itself must both
-say so; no hits alone is not enough. An error, no such folder (a single-file
+plugin is active here. For an active plugin on a site with a checkout, "none" needs
+both the description and the code itself to say so; no hits alone is not enough. An error, no such folder (a single-file
 plugin: read that file), or not sure → "unknown".
 
-**Active plugins that run code people stored in them** (snippets, tag managers,
-custom scripts) are at least "indirect". Look at what they run: one snippet for the
+**On a site with a checkout, active plugins that run code people stored in them**
+(snippets, tag managers, custom scripts) are at least "indirect". Look at what they run: one snippet for the
 checkout makes it "direct". When the changelog says blocked or skipped snippets run
 again, list those before the update.
 

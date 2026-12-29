@@ -345,8 +345,9 @@ Security: nothing high, critical or exploited. Checkout: direct. Decision: no co
 ```
 
 **The decision line** puts the security gain next to the checkout risk. During a run
-it uses what this run verified today, otherwise the columns of the refreshed plan
-(priority-plan.md step 4). A batch has a *confirmed fix* when at least one of its
+it uses what this run verified today, otherwise every advisory the refreshed plan
+kept (priority-plan.md step 3) and whether the offered version fixes it, also those
+that the table only counts as "+N more". A batch has a *confirmed fix* when at least one of its
 updates is confirmed to fix a known exploited, critical or high flaw.
 
 | Batch | Highest checkout impact | Decision |
