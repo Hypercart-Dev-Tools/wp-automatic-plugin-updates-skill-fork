@@ -11,32 +11,39 @@
  * update servers".
  */
 
-if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) ) {
-	exit;
+if ( 'cli' !== PHP_SAPI || ! defined( 'WP_CLI' ) || ! WP_CLI ) {
+	return;
 }
 
-// Exact host names. Only servers that updates come from; never a payment,
-// shipping, email or marketing service.
-$wppu_update_hosts = array(
-	'api.wordpress.org',                  // update checks
-	'downloads.wordpress.org',            // plugins and core
-	'wpe-api.wpengine.com',               // the same two, on WP Engine
-	'wpe-downloads.wpengine.com',
-	'woocommerce.com',                    // extensions from WooCommerce.com
-	'woothemes-products.s3.amazonaws.com',
-);
-
-// wp-config.php often defines the same constant again. The first definition
-// counts; without this, every command would print a warning into its output.
-set_error_handler(
-	static function ( $level, $message ) {
-		if ( false === strpos( $message, 'Constant WP_ACCESSIBLE_HOSTS already defined' ) ) {
-			return false; // Everything else: PHP's normal handling.
+WP_CLI::add_hook(
+	'before_wp_config_load',
+	static function () {
+		if ( defined( 'WP_ACCESSIBLE_HOSTS' ) ) {
+			WP_CLI::error( 'allow-update-hosts.php: something else already set WP_ACCESSIBLE_HOSTS.' );
 		}
-		restore_error_handler();
-		return true;
+
+		// Exact host names. Only servers that updates come from; never a
+		// payment, shipping, email or marketing service.
+		$hosts = array(
+			'api.wordpress.org',            // update checks
+			'downloads.wordpress.org',      // plugins and core
+			'wpe-api.wpengine.com',         // the same on WP Engine: update checks
+			'plugin-updates.wpengine.com',  // plugins
+			'wpe-downloads.wpengine.com',   // core
+			'woocommerce.com',              // extensions from WooCommerce.com
+			'woothemes-products.s3.amazonaws.com',
+		);
+		define( 'WP_ACCESSIBLE_HOSTS', implode( ',', $hosts ) );
+
+		// wp-config.php often defines the same constant again. The first
+		// definition counts; without this, every command would print a warning
+		// into its output. Only while wp-config.php loads.
+		set_error_handler(
+			static function ( $level, $message ) {
+				return 0 === strpos( $message, 'Constant WP_ACCESSIBLE_HOSTS already defined' );
+			},
+			E_WARNING | E_NOTICE
+		);
 	}
 );
-
-define( 'WP_ACCESSIBLE_HOSTS', implode( ',', $wppu_update_hosts ) );
-unset( $wppu_update_hosts );
+WP_CLI::add_hook( 'after_wp_config_load', 'restore_error_handler' );

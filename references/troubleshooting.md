@@ -87,8 +87,8 @@ with `bash -s` and `<<'SH'`, `wp eval '...'` is fine: nothing touches its quotes
   release — WordPress filters offers by the site's PHP version. Compare
   `https://api.wordpress.org/core/version-check/1.7/?php=<site php>` with
   the same URL without `php=`: if the release only appears without the
-  filter, raising PHP is a hosting action, not a technical one. Also clear
-  `wp transient delete update_core` first — the check is cached 12 hours.
+  filter, raising PHP is a hosting action, not a technical one. Add
+  `--force-check` to the command: the check is cached 12 hours.
 - `Error: Update failed: Could not copy file.` / `Could not create
   directory.` — permissions or disk. Run `wp core verify-checksums` before
   deciding whether anything partial landed.
@@ -139,42 +139,44 @@ as it is. [templates/allow-update-hosts.php](../templates/allow-update-hosts.php
 opens the update servers for the commands of this skill only. The site, its
 visitors and wp-admin stay blocked.
 
-1. **Ask first**, for this site: show the file and its list of hosts. No yes → the
-   site is updated by hand or in the host's portal (manual-updates.md), or not at
-   all.
-2. Put it in the workdir, never in the website's folders. `EXISTS` → compare it
-   with the template and ask; do not write over it.
+It is a list for WordPress's own requests, not a firewall. A server on the list can
+redirect to another one, and WP-CLI's own downloads (a pinned core version) never
+followed the block.
+
+1. **Ask first**, for this site: show the file and its list of hosts, and say what
+   those servers get to see from this copy: its address, its plugins with their
+   versions, and the WooCommerce.com account and licence keys it took over from the
+   live site. No yes → stop. This procedure cannot run without an update list; the
+   user can still update the copy outside it, or leave it as it is.
+2. Put it in the workdir, once the workdir passed the location check
+   (update-run.md 0.1). Only `WRITTEN` and twice the same number pass. The command
+   never writes over an existing file or link: `cannot overwrite existing file` →
+   compare what is there with the template, and ask.
 
 ```bash
-ssh <alias> 'bash -s' <<'SH'
-[ -e <workdir>/allow-update-hosts.php ] && echo EXISTS || echo FREE
-SH
-ssh <alias> "cat > <workdir>/allow-update-hosts.php" < templates/allow-update-hosts.php
-ssh <alias> 'bash -s' <<'SH'
-chmod 600 <workdir>/allow-update-hosts.php && sha256sum <workdir>/allow-update-hosts.php
-SH
-shasum -a 256 templates/allow-update-hosts.php   # on this computer; the same number
+ssh <alias> "umask 077; set -C; cat > <workdir>/allow-update-hosts.php && echo WRITTEN" < templates/allow-update-hosts.php
+ssh <alias> "sha256sum <workdir>/allow-update-hosts.php"
+shasum -a 256 templates/allow-update-hosts.php   # on this computer
 ```
 
 3. In the site's entry, make it part of the WP-CLI command, with the full path
    (`~` is not expanded after `=`). Every `wp` in this skill then stands for it:
    `wp: wp --require=/home/example/private/plugin-updates/allow-update-hosts.php`
-4. Test both directions. Only `200` and `blocked` together pass:
+4. Test both directions. Only `200 http_request_not_executed` passes: the update
+   server answers, and WordPress itself refuses another address.
 
 ```bash
 ssh <alias> 'bash -s' <<'SH'
 cd <wproot> && <wp> eval '
 $a = wp_remote_get( "https://api.wordpress.org/core/version-check/1.7/", array( "timeout" => 15 ) );
 $b = wp_remote_get( "https://example.com/", array( "timeout" => 15 ) );
-echo is_wp_error( $a ) ? $a->get_error_message() : wp_remote_retrieve_response_code( $a ), " ", is_wp_error( $b ) ? "blocked" : "OPEN", "\n";' 2>/dev/null
+echo is_wp_error( $a ) ? $a->get_error_message() : wp_remote_retrieve_response_code( $a ), " ", is_wp_error( $b ) ? $b->get_error_code() : "OPEN", "\n";' 2>/dev/null
 SH
 ```
 
 - A commercial plugin with its own update server stays blocked. Add that one host to
   the copy on the server after a yes, or update the plugin by hand. Never add a
   payment, shipping, email or marketing service.
-- While a command runs, the update servers see a request from this copy, with the
-  licence data it took over from the live site.
 - To undo it: take it out of the site's entry and delete the file.
 
 ## Workdir problems

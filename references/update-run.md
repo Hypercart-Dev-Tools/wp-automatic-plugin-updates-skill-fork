@@ -45,6 +45,9 @@ never overwrite.
 
 ### 0.1 Can you safely begin?
 
+Does the site's `wp:` command contain `--require`? It loads a file from the workdir.
+Then run the two workdir checks below (`WORKDIR`, `LOCATION`) before this first command.
+
 ```bash
 ssh <alias> "cd <wproot> && wp core version && wp plugin list --format=count && df -h . | tail -1"
 ```
@@ -450,7 +453,7 @@ plan). Otherwise force a fresh check — the `update_core` transient is cached
 like the plugin one:
 
 ```bash
-ssh <alias> "cd <wproot> && wp transient delete update_core 2>/dev/null; wp core check-update --format=csv 2>/dev/null; wp core version --extra 2>/dev/null"
+ssh <alias> "cd <wproot> && wp core check-update --force-check --format=csv 2>/dev/null; wp core version --extra 2>/dev/null"
 ```
 
 Empty list ⇒ no core unit this run. Otherwise the **newest** offered version
