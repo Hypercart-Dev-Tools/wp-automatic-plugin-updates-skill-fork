@@ -150,6 +150,10 @@ else is "no cached offer" — not "up to date"; the plan did not check.
   The update run fetches fresh targets itself and never trusts these.
 - Note which linked groups exist (update-run.md 1.5) — a hold on one member
   concerns the whole group.
+- Read the plugins with their own route now too, with the command of
+  [manual-updates.md](manual-updates.md) step 1: step 4 needs to know which ones
+  are never updated. `UNREADABLE` → say so in the plan; a critical advisory is then
+  P0-blocked, never P0, and nothing gets a batch in this refresh.
 
 ---
 
@@ -419,7 +423,7 @@ plan never contains a risk score.
 | Tier | When |
 |---|---|
 | **P0** | A qualifying advisory, **and** affirmative evidence that the offered version fixes it: `fixed in` is known, the offered version is ≥ `fixed in`, and it is on the branch the advisory describes — **and** no blocker below applies. |
-| **P0-blocked** | A qualifying advisory in every other case: no update offered · `fixed in` empty or not shown, even when an update is offered ("no fix confirmed") · offered version below `fixed in` · branch unclear ("fix not confirmed for this branch") · component is inactive · component is a theme · on `waitlist.json` · open hold (name the issue) · member of a linked group that is held or waitlisted · stopped by a hard rule. A human decides: mitigate, deactivate, remove, replace, or lift the hold. |
+| **P0-blocked** | A qualifying advisory in every other case: no update offered · `fixed in` empty or not shown, even when an update is offered ("no fix confirmed") · offered version below `fixed in` · branch unclear ("fix not confirmed for this branch") · component is inactive · component is a theme · on `waitlist.json` · never updated, because it was changed for this site (manual-updates.md) · open hold (name the issue) · member of a linked group that is held, waitlisted or never updated · stopped by a hard rule. A human decides: mitigate, deactivate, remove, replace, or lift the hold. |
 | **P1** | Requested in a site issue, no qualifying advisory. |
 | **Routine** | An update is offered, nothing else applies. |
 | **Held** | Open hold, no qualifying advisory. |
@@ -484,10 +488,18 @@ Host updates: active, next run <when>. Last run <YYYY-MM-DD>: N updated, N faile
 > Vulnerability screening unavailable for N components.        ← only when true
 > N hold issues could not be matched to a component.           ← only when true
 
-| Urgency | Component | Installed → offered | Advisory | Blocker | Site issues |
-|---|---|---|---|---|---|
-| P0 | example-forms (plugin) | 2.1.0 → 2.1.4 | Critical 9.8 · fixed in 2.1.3 · [advisory](…) | — | — |
-| P0-blocked | example-gallery (plugin, inactive) | 1.4.0 → — | Critical 9.1 · no fix | inactive — remove or update manually | — |
+| Batch | Urgency | Component | Installed → offered | Advisory | Blocker | Site issues |
+|---|---|---|---|---|---|---|
+| 1 | P0 | example-forms (plugin) | 2.1.0 → 2.1.4 | Critical 9.8 · fixed in 2.1.3 · [advisory](…) | — | — |
+| — | P0-blocked | example-gallery (plugin, inactive) | 1.4.0 → — | Critical 9.1 · no fix | inactive — remove or update manually | — |
+
+**Batch 1** (example-forms): proposed.
+
+## Updated by hand
+
+| Component | Installed → offered | How | Why | Last done |
+|---|---|---|---|---|
+| example-bookings-pro (plugin) | 4.2.1 → unknown | by a person, from the vendor's account | manual update needed | 2026-12-28 |
 
 ## To reconcile
 - …
@@ -503,6 +515,11 @@ Also installed, not ranked: must-use and drop-in components (N).
 Checked and clear: N components. Screening coverage unknown: N components.
 <!-- /update-campaign -->
 ```
+
+Batches: [campaign.md](campaign.md) step 7; carry over what is there. "Updated by
+hand": [manual-updates.md](manual-updates.md) step 5, from the list on the
+server as read in step 1. Leave it out when the file is absent or empty. The
+file cannot be read → keep the table that is in the issue, and say so.
 
 On a refresh, take "Last update run" from the run comment with the latest
 RUNID. "Left for a person" lists what is blocked and waits for someone. Reasons

@@ -59,7 +59,8 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 -v <alias> 'echo CONNECTED' 2>&1 | tai
 Inline `wp eval '...'` breaks on quotes and `$` through the SSH layer. Always
 use the heredoc pattern from probes.md: `wp eval-file -` fed via stdin, with
 the quoted `<<'PHP'` marker so the local shell substitutes nothing, and the
-mandatory `<?php` opening tag (eval-file does an include).
+mandatory `<?php` opening tag (eval-file does an include). Inside a script sent
+with `bash -s` and `<<'SH'`, `wp eval '...'` is fine: nothing touches its quotes.
 
 ## Misleading errors seen in practice
 
@@ -121,6 +122,13 @@ mandatory `<?php` opening tag (eval-file does an include).
   inside the core upgrade, also for plugins. Harmless; the lines that count
   are `Success: WordPress updated successfully.` and, from `update-db`,
   `database upgraded successfully from db version X to Y`.
+
+- **Commands with quotes fail or do half of the work on WP Engine**
+  (`command not found` for a word from the middle of a pattern) — the host drops
+  one level of quotes. Send the command as a script on standard input (SKILL.md,
+  config format).
+- **"No updates" on a staging copy that is clearly behind** — `wp-config.php` sets
+  `WP_HTTP_BLOCK_EXTERNAL`. The site could not look (update-run.md 1.1).
 
 ## Workdir problems
 

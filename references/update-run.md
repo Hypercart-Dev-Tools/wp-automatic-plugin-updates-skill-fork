@@ -22,6 +22,7 @@ Persistent files on the server (the system's memory between runs):
 ```
 <workdir>/site              # the address of the install these records belong to
 <workdir>/waitlist.json     # plugins a human must judge, with reasons
+<workdir>/plugin-routes.json # plugins updated by hand, in the portal, or never (manual-updates.md)
 <workdir>/history.jsonl     # one line per plugin per run: what, when, outcome
 <workdir>/<RUNID>/          # snapshots + baselines of this run
 ```
@@ -171,8 +172,36 @@ host property, not something the procedure adds.
 ### 0.3 A database backup, made with the host
 
 The procedure never exports the database: a dump holds customer data, and the
-host already has a safe place for it. For a real run, have a backup made with
-the host now, so that it can run while you do the research:
+host already has a safe place for it.
+
+**Which backup counts.** It is finished, includes the database, belongs to this
+environment, and is one of these:
+
+| Site | Counts |
+|---|---|
+| Staging or development | the host's last automatic backup, not older than 24 hours at the first update; or one made for this run |
+| Live site, plugins | one made for this run; or the last automatic one, not older than 24 hours, when the user agrees **in this run** after hearing that orders and customers since then are not in it |
+| Live site, before the core unit | only one made for this run, today: core changes the database |
+
+**Large sites: plan around the nightly backup.** A new backup can take an hour or
+more there. Ask the user, or read in the portal, when the automatic backup runs
+and note it in the site's entry (`# nightly backup: about 19:30 PT, 1 h`). Best
+moment for a run: the morning after, with that backup. Never start or continue
+updates while a backup runs: it would hold half of the old state and half of the
+new one. The user may prepare the ZIP the evening before; it is a copy for them,
+not a condition.
+
+**WP Engine** makes an automatic backup of every environment each day, staging and
+development too, with core, themes, plugins and the database, and keeps it 30
+days (its documentation, read 2026-12-28). In the list under **Backups** it is
+called `daily checkpoint`. The list shows date and time, description and ID, but
+no status and no contents. So the user confirms a nightly one, or you read its time
+there: at least two hours old, and **Create backup** not disabled (it is while a
+backup runs). In doubt, the user decides. Steps 1 to 5 below are for a new backup
+only. Automatic ones leave out `_wpeprivate`, so not this skill's records.
+
+No backup that counts → have one made with the host now, so that it can run while
+you do the research:
 
 - **WP Engine, by the user**: User Portal → the environment → Backups →
   **Create backup**. The backup point is enough. For a copy of their own,
@@ -213,9 +242,9 @@ portal before you count it as confirmed. Then record the date as a comment in
 the site's entry (`# portal backup validated: <date>`).
 
 **No confirmation, no update.** Before phase 3 the backup must be finished,
-include the database, and have been made today, for this run: the user said so
-with the time, or you read it in the portal as above. Put the time in the
-report. A downloaded copy stays with the user: never on the server, in an issue
+include the database, and be one that counts in the table above: the user said so
+with the time, or you read it in the portal. Put its time and its kind (made for
+this run, or automatic) in the report. A downloaded copy stays with the user: never on the server, in an issue
 or in this conversation.
 
 You never restore it (hard rule 5). It exists for a human. A dry run changes
@@ -275,8 +304,35 @@ WordPress caches available updates in the `update_plugins` transient for
 install. Always clear first:
 
 ```bash
-ssh <alias> "cd <wproot> && wp transient delete update_plugins 2>/dev/null; wp plugin list --update=available --fields=name,status,version,update_version --format=json 2>/dev/null"
+ssh <alias> 'bash -s' <<'SH'
+cd <wproot> && wp eval '
+$seen = "NOT ASKED";
+add_action( "http_api_debug", function ( $r, $c, $t, $a, $url ) use ( &$seen ) {
+    if ( false !== strpos( $url, "/plugins/update-check/" ) ) {
+        $seen = is_wp_error( $r ) ? "FAILED: " . $r->get_error_message() : "ANSWERED " . wp_remote_retrieve_response_code( $r );
+    }
+}, 10, 5 );
+$old = get_site_transient( "update_plugins" );
+delete_site_transient( "update_plugins" );
+wp_update_plugins();
+if ( "ANSWERED 200" !== $seen && $old ) { set_site_transient( "update_plugins", $old ); }
+echo "plugin check: $seen\n";' 2>/dev/null
+wp plugin list --fields=name,title,file,status,version,update,update_version --format=json 2>/dev/null
+SH
 ```
+
+**Gate: could the site look at all?** Only `plugin check: ANSWERED 200` passes.
+Anything else, or no such line, means **"could not check for updates"**, never "no
+updates". The command then puts the old list back: show it to the user, marked as
+old, and stop before the plan. Staging copies often block outside connections
+(`WP_HTTP_BLOCK_EXTERNAL` in `wp-config.php`), usually on purpose, so that a copy
+does not talk to payment or marketing services. Do not lift or bypass that without
+the user's yes to that exact change. The check covers WordPress.org. Commercial
+plugins ask their own servers, and a failure there stays invisible: no offer for
+one of them is no proof that it is up to date.
+
+The list has every installed plugin, not only those with an update: step 2 of
+manual-updates.md needs the others too.
 
 **The target versions from this list are binding for the rest of the run.**
 If a different target appears later, that plugin is by definition
@@ -294,22 +350,42 @@ a risk, and you know it before the loop. The same readout tells you the
 ```bash
 ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
 <?php
-$u = get_site_transient( 'update_plugins' );
-foreach ( (array) ( $u->response ?? [] ) as $file => $d ) {
-    $pkg = $d->package ?? '';
-    if ( '' === $pkg ) {
+require_once ABSPATH . 'wp-admin/includes/plugin.php';
+$u    = get_site_transient( 'update_plugins' );
+$have = get_plugins();
+$resp = (array) ( $u->response ?? [] );
+foreach ( $resp + (array) ( $u->no_update ?? [] ) as $file => $d ) {
+    $d   = (object) $d;
+    $new = $d->new_version ?? '';
+    if ( ! isset( $resp[ $file ] ) && ! version_compare( $new, $have[ $file ]['Version'] ?? '0', '>' ) ) { continue; }
+    $pkg  = (string) ( $d->package ?? '' );
+    $host = strtolower( (string) parse_url( $pkg, PHP_URL_HOST ) );
+    if ( ! preg_match( '~^https?://~i', $pkg ) ) {   // empty, or a placeholder such as woocommerce-com-expired-…
         $channel = 'NO PACKAGE (license?)';
-    } elseif ( false !== strpos( $pkg, 'downloads.wordpress.org' ) ) {
+    } elseif ( 'downloads.wordpress.org' === $host ) {
         $channel = 'wp.org  (pinning possible)';
     } else {
-        $channel = 'vendor  (pinning NOT possible) — ' . parse_url( $pkg, PHP_URL_HOST );
+        $channel = 'vendor  (pinning NOT possible) — ' . $host;
     }
-    printf( "%-45s %-12s %s\n", dirname( $file ), $d->new_version ?? '?', $channel );
+    if ( ! empty( $d->requires_php ) && version_compare( PHP_VERSION, $d->requires_php, '<' ) ) { $channel .= '  NEEDS PHP ' . $d->requires_php; }
+    if ( ! empty( $d->requires ) && version_compare( get_bloginfo( 'version' ), $d->requires, '<' ) ) { $channel .= '  NEEDS WORDPRESS ' . $d->requires; }
+    printf( "%-45s %-12s %s\n", dirname( $file ), $new ?: '?', $channel );
 }
 PHP
 ```
 
-Plugins without a package go straight to the waitlist as "download blocked" —
+Every line here is in the plan, also when WP-CLI calls the update `unavailable`.
+`NEEDS PHP` → waitlist, "newer PHP needed", a hosting action. `NEEDS WORDPRESS` →
+waitlist until core is updated.
+
+**Now the plugins with their own route.** Read `<workdir>/plugin-routes.json` and
+follow [manual-updates.md](manual-updates.md) step 2, also when the file does not
+exist yet: customized plugins are found there, and none of them may be updated
+by accident. For a plugin with the route `manual` or `portal`, a checked ZIP or a
+confirmed offer in the portal counts as its package, here and for a due waitlist
+entry below. It replaces the package and nothing else: every other exclusion stays.
+
+Other plugins without a package go straight to the waitlist as "download blocked" —
 no changelog research needed; you couldn't install anyway. State that this
 needs a **commercial** action (activate or renew a license), not a technical
 one. If a known vulnerability is open on such a plugin, say so prominently:
@@ -574,7 +650,8 @@ the base), then the add-on. Measure only after the last member.
 > risk and schedule it in a quiet window.
 
 **Apply the exclusions here**, now that groups are known: everything still
-blocked (1.1); everything this run itself puts on the waitlist (no package, a
+blocked (1.1); every plugin marked `never`, or waiting for the user's answer
+about it (manual-updates.md); everything this run itself puts on the waitlist (no package, a
 migration, WooCommerce, a score over `maxrisk`); and on a site with
 `github.repo` also every open GitHub hold. The lists are added together. One excluded member excludes its whole
 linked group — updating the rest alone is the untested combination this
@@ -598,9 +675,19 @@ Show the user the plan: order, per-plugin score with counted factors, the
 channel, the core unit (target, type, score with factors — or why there is
 none), and what goes to the waitlist with reasons and re-check dates. List
 re-checked entries separately: the old reason, and why they may move now or
-stay blocked. Say whether the database backup (0.3) is confirmed; without it
+stay blocked. List also who is updated by hand, in the portal or never, and
+what the person has to bring for it. Say whether the database backup (0.3) is confirmed; without it
 nothing is updated. **Wait for explicit approval before changing anything.** This gate is never skipped, not even on
 a repeat run.
+
+**First the batch before this one.** On a site with a campaign, read its batch
+lines. A batch that was updated but not tested by a person → say so and ask before
+anything else, however few units are left.
+
+**More than about five units, or an urgent one among them → propose batches**
+(campaign.md step 7), and ask for a yes to one batch. This run does that batch
+and no more. The user may move units between batches, but never past an
+exclusion, and a linked group stays in one batch.
 
 **If the site has `github.repo` configured**, the plan also shows: every
 hold with its issue number and what it excludes; every request; each unit's
@@ -648,6 +735,10 @@ plugin only rewrote its own cache or log files meanwhile, delete this copy,
 then copy and compare once more. Never in the webroot.
 
 **2. Update — two regimes, by channel (from 1.1)**
+
+A plugin with the route `manual` or `portal` is installed as
+[manual-updates.md](manual-updates.md) says. That replaces only this step; go on
+with 2b, or with the next member of its group.
 
 You must guarantee you install what you researched. A run easily takes an
 hour and releases don't wait for it.
@@ -706,8 +797,13 @@ Waitlist with the **raw output attached**, not just your conclusion. A license
 problem is a commercial action, not a technical one — say so, or the same
 plugin returns every run.
 
-If a vendor-channel update landed on a *different* version than researched:
-you installed an unresearched version — roll back and waitlist.
+If an update by any route other than wp.org landed on a *different* version than
+researched: you installed an unresearched version — roll back and waitlist.
+
+Check too that the plugin still has the same folder and main file and is still
+active. A package can bring a folder name of its own: then a second copy stands
+next to the old one, or the plugin is off. That is category B, and the new folder
+is removed with the rollback.
 
 **Directory ≠ wp.org slug.** Some plugins were installed from a vendor zip
 under one folder name while wp.org serves them under another (the transient's
@@ -720,6 +816,7 @@ ssh <alias> "cd <wproot> && wp eval-file - 2>/dev/null" <<'PHP'
 <?php
 foreach ( (array) ( get_site_transient( 'update_plugins' )->response ?? [] ) as $file => $d ) {
     $dir = dirname( $file );
+    if ( 'downloads.wordpress.org' !== strtolower( (string) parse_url( $d->package ?? '', PHP_URL_HOST ) ) ) { continue; }   // vendors use slugs of their own: 2b checks the folder
     if ( ! empty( $d->slug ) && $d->slug !== $dir ) { echo "{$dir} != {$d->slug}\n"; }
 }
 PHP
@@ -771,6 +868,7 @@ After every unit, one line to `<workdir>/history.jsonl`:
 {"date":"...","run":"<RUNID>","site":"...","slug":"...","from":"...","to":"...","risk":4,
  "factors":["patch","security"],"probes":["P1","P2","P3","P4"],
  "result":"ok|rolled_back|flagged|update_failed","fail_reason":"license|updater|download|disk|null",
+ "via":"auto|manual|portal|hand",
  "diffs":[...],"duration_s":12}
 ```
 
@@ -820,7 +918,7 @@ ssh <alias> "cd <wproot> && wp core check-update --format=csv 2>/dev/null; wp co
 
 All of these must hold, else waitlist as blocked and skip the unit:
 
-- real run only: today's database backup is confirmed (0.3); core is the one
+- real run only: a database backup that counts for core is confirmed (0.3); core is the one
   unit that changes the database. A dry run needs no backup
 - the target from 1.1b is still the newest offered version (same binding
   rule as plugins — keep this window short)
@@ -929,7 +1027,7 @@ result in the campaign, as approved in 1.6 (campaign.md step 5).
 
 ## Stop conditions — stop and call the human
 
-- No confirmed database backup from today when the first real update is due (0.3)
+- No confirmed database backup that counts when the first real update is due (0.3)
 - A core probe that returns empty/`null`/error at baseline (probes.md gate)
 - A rollback that does not restore the baseline
 - Two units rolled back in a row

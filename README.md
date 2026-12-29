@@ -105,7 +105,13 @@ Tools that update your plugins save you clicks. This saves you the thinking.
    still check. Written in neutral professional language you can forward to
    a client as-is.
 
-Between runs, the site remembers: waitlist, history, and snapshots live on
+Not every plugin updates by itself. Commercial plugins whose updater fails,
+plugins changed for your site, and plugins you update in your host's portal are
+kept on a list. It is carried from campaign to campaign, with a procedure for the
+person who does them by hand (SFTP included). See
+[references/manual-updates.md](references/manual-updates.md).
+
+Between runs, the site remembers: waitlist, that list, history, and snapshots live on
 your server, so every machine (and every agent) you connect from sees the
 same state.
 
@@ -309,7 +315,8 @@ The skill operates under hard rules the agent may never break, including:
   destroys orders that arrived in the meantime and always requires a human.
 - Plugins that run **database migrations are never auto-updated** — waitlisted.
   The only migration the skill ever runs is WordPress core's own database
-  upgrade, inside the core unit, once a backup made today is confirmed.
+  upgrade, inside the core unit, once a recent backup is confirmed (on a live
+  site: one made that day for the run).
 - Snapshots are kept **at least 30 days** — premium plugins often can't be
   re-downloaded.
 - **No database dump is written to your server.** A backup is made with

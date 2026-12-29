@@ -61,7 +61,9 @@ and the password never becomes visible to you:
    name. Off → the site needs no login file.
 2. Never touch the switch or **Show**. No screenshot of this page, and do not
    read the password field, with a script neither.
-3. Say that the clipboard will be emptied, used and emptied again. On a yes, empty
+3. Say that the clipboard will be emptied, used and emptied again. On a yes, first
+   put a dummy word on it and read it back: an agent's command sandbox can cut off
+   the clipboard without an error; then run these commands outside it. Now empty
    it (`pbcopy </dev/null`; on Linux `wl-copy --clear`), then click **Copy
    password** once. If the click fails, the clipboard stays empty and nothing else can be taken for the password.
 4. Run the block above yourself, with this in place of its second line (on Linux
@@ -211,7 +213,7 @@ site before. Their waitlist and history are this site's memory; a second,
 empty workdir would forget it.
 
 ```bash
-ssh <alias> 'find ~/ <wproot>/_wpeprivate/ -maxdepth 3 \( -name history.jsonl -o -name waitlist.json \) 2>/dev/null | while read -r f; do d=$(dirname "$f"); echo "$d site=$(cat "$d/site" 2>/dev/null || echo unknown)"; done | sort -u'
+ssh <alias> 'find ~/ <wproot>/_wpeprivate/ -maxdepth 3 \( -name history.jsonl -o -name waitlist.json -o -name plugin-routes.json \) 2>/dev/null | while read -r f; do d=$(dirname "$f"); echo "$d site=$(cat "$d/site" 2>/dev/null || echo unknown)"; done | sort -u'
 ```
 
 Also ask whether someone else runs updates for this site and where they keep

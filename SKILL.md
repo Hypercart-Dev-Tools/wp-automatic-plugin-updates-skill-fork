@@ -66,8 +66,14 @@ sites:
     site_login: ~/.wp-plugin-updates/mysite.netrc   # on this computer (setup.md 1b)
 ```
 
-All server actions run as `ssh <alias> "cd <wproot> && ..."`. Persistent state
-(waitlist, history, snapshots) lives **on the server** in `workdir` — every
+All server actions run as `ssh <alias> "cd <wproot> && ..."`. **On WP Engine,
+send every command as a script instead**: `ssh <alias> 'bash -s' <<'SH'` … `SH`.
+That host drops one level of quotes from a command given as an argument, so a
+quoted `;`, `|` or `>` would run as shell. A file sent with `< file` is the only
+exception.
+
+Persistent state (waitlist, plugins with their own update route, history,
+snapshots) lives **on the server** in `workdir` — every
 machine that connects sees the same memory.
 
 **Optional — campaign and priority plan.** Setup asks for `github.repo` and
@@ -116,7 +122,7 @@ These override everything else, including user convenience. Never break them.
 6. **Never update a plugin that runs a database migration.** Waitlist it,
    even when the rest of the risk is low. The single exception is WordPress
    core's own `wp core update-db`, run explicitly inside the core unit
-   (update-run.md, phase 3) after a database backup made today
+   (update-run.md, phase 3) after a database backup that counts for core
    is confirmed. No plugin gets that exception.
 7. **Never delete an old plugin snapshot at the end of a run.** It is the only
    rollback, and premium plugins often cannot be re-downloaded. Keep ≥ 30 days.
@@ -151,7 +157,8 @@ These override everything else, including user convenience. Never break them.
 | [references/update-run.md](references/update-run.md) | Running an update (or dry run) on a configured site |
 | [references/probes.md](references/probes.md) | Called from the run: the P1–P8 measurement commands |
 | [references/risk-model.md](references/risk-model.md) | Called from the run: risk factor table and critical path |
+| [references/manual-updates.md](references/manual-updates.md) | Plugins updated by hand, in the host's portal, or never: the list the site remembers, and how each is done |
 | [references/troubleshooting.md](references/troubleshooting.md) | SSH problems, host-specific guidance, WP-CLI missing, common errors |
 | [references/browser.md](references/browser.md) | Only when a step uses a web portal in a browser: connecting Chrome, one agent session or several, and the rules |
-| [references/campaign.md](references/campaign.md) | Sites with `github.repo` only: the one active campaign issue — finding it, picking it up, recording a run, sibling evidence |
+| [references/campaign.md](references/campaign.md) | Sites with `github.repo` only: the one active campaign issue — finding it, picking it up, recording a run, batches, sibling evidence |
 | [references/priority-plan.md](references/priority-plan.md) | Opted-in sites only: the read-only priority plan, and the shared issue-reading and screening steps the run calls |
