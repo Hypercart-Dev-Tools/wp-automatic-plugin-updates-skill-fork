@@ -22,12 +22,11 @@ a probe that writes anything is broken by definition.
   nothing on any other site (setup.md 1b). It belongs in every request to the
   site's own pages, extra probes included.
 - **At most two WP-CLI commands at a time on one server**, everything you run there
-  counted together. Each one loads the whole site, about 260 MB on a large shop, and
-  a host kills what does not fit: exit code 137, often with empty output. That is no
-  value and no difference. Run that probe again, alone; killed again → it counts as a
-  dropped probe, and after an update as one that became `unavailable`. Several probes
-  may share one connection when one script runs them **one after another**, each with
-  its own label and exit code: that is still one measurement per probe.
+  counted together: a host kills what does not fit in memory. Exit code 137, often
+  with empty output, is no value and no difference. Repeat that probe once, alone,
+  also in a dry run; killed again → the rule for a dropped probe of its kind. Several
+  probes may share one connection when one script runs them **one after another**,
+  each with its own label and exit code.
 - Append `2>/dev/null` to every WP-CLI command whose output you parse —
   deprecation notices leak into output and pollute measurements.
 - For PHP, always use `wp eval-file -` fed by a local heredoc — never inline
@@ -142,9 +141,9 @@ Interpretation:
 - known signature occurring more often ⇒ not a diff, that's traffic volume
 - a `Warning`, `Notice` or `Deprecated` in a file of the unit just updated, with the
   same file and message as a known one and only another line number ⇒ not a diff when
-  the old line no longer appears after the settle time (update-run.md 0.2b): the
-  update moved the code. Note both line numbers. The old line still appears too ⇒ it
-  is a second place, so a diff. In any other file the line number counts
+  the snapshot shows the **same statement** at the old line: the update moved it.
+  Note both line numbers. Anything else ⇒ a new signature. That the old line is
+  silent proves nothing: perhaps nobody opened that page
 - signature that disappears ⇒ note it; usually a fix
 
 ### P3 `active_plugins`
@@ -289,16 +288,19 @@ in the report as not measured.
 ### P12 `public_files`
 
 ```bash
+t=$(mktemp)
 for p in robots.txt llms.txt llms-full.txt .well-known/security.txt .well-known/ai-plugin.json .well-known/ai-catalog.json .well-known/mcp.json; do
-  s=$(curl -q -s <LOGIN> -o /dev/null -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' "<URL>/$p?cb=$RANDOM") || s='000 INCOMPLETE'
-  case "$s" in 200*) s="$s $(curl -q -s <LOGIN> -H 'Cache-Control: no-cache' "<URL>/$p?cb=$RANDOM" | cksum)";; esac
+  : > "$t"
+  s=$(curl -q -s <LOGIN> -o "$t" -w '%{http_code} %{content_type}' -H 'Cache-Control: no-cache' "<URL>/$p?cb=$RANDOM") || s='NOT MEASURED'
+  case "$s" in 200*) s="$s $(cksum < "$t")";; 401*) s='NOT MEASURED';; esac
   echo "$p $s"
 done
+rm -f "$t"
 ```
 
 Status, type, and for a page that exists its checksum. A site can answer every
 address with `200` and a normal page: the type `text/html` shows that. The list holds
-the known names; a changelog that names another public address adds it.
+the known names; a changelog that names another public address on this site adds it.
 
 ### P13 `rest_routes`
 
@@ -319,16 +321,21 @@ echo implode( "\n", array_unique( $out ) ) . "\n";
 PHP
 ```
 
-Every REST address of the site, and whether WordPress lets everybody in. Hundreds of
-lines are normal: save them in the run directory and compare, never read them one by
+Every REST address of the site, and whether it has an access check. On WP Engine,
+send it as a script (SKILL.md, config format). Hundreds of lines are normal: save them in the run directory and compare, never read them one by
 one. Only what is new, or went from `CHECKED` to `OPEN`, needs a look:
 
 - `OPEN` → read in the installed code what it returns or does.
 - `CHECKED` → there is a check, which does not prove that it refuses a visitor. Read
-  that function. For a `GET` address without a placeholder such as `(?P<id>…)`,
-  confirm it from outside with one request, with `<LOGIN>` but without a WordPress
-  login: `401` or `403` is a refusal, unless it carries `www-authenticate: Basic`,
-  which is the site's own password. Never send `POST`, `PUT`, `PATCH` or `DELETE`.
+  that function, and the code behind the address. Only when that code **demonstrably
+  just reads**, confirm a `GET` address from outside with one request, with `<LOGIN>`
+  but without a WordPress login: `401` or `403` is a refusal, unless it carries
+  `www-authenticate: Basic`, which is the site's own password. A `GET` can also send
+  mail or change something; then, or in doubt, only read the code and report that
+  access from outside was not tested. Never send another method.
+
+An address that stays `CHECKED` can still have a weaker check than before. When the
+changelog mentions REST access or permissions, read the checks of those addresses too.
 
 What to do with a new page or address: update-run.md, step 5.
 
