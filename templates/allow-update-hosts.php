@@ -39,6 +39,7 @@ define(
 			'downloads.wordpress.org',      // plugins and core
 			'wpe-api.wpengine.com',         // the same on WP Engine: update checks
 			'plugin-updates.wpengine.com',  // plugins
+			'wpe-plugin-updates.wpengine.com', // WP Engine's own plugins
 			'wpe-downloads.wpengine.com',   // core
 			'woocommerce.com',              // extensions from WooCommerce.com
 			'woothemes-products.s3.amazonaws.com',
