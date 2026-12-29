@@ -87,8 +87,8 @@ with `bash -s` and `<<'SH'`, `wp eval '...'` is fine: nothing touches its quotes
   release — WordPress filters offers by the site's PHP version. Compare
   `https://api.wordpress.org/core/version-check/1.7/?php=<site php>` with
   the same URL without `php=`: if the release only appears without the
-  filter, raising PHP is a hosting action, not a technical one. Also clear
-  `wp transient delete update_core` first — the check is cached 12 hours.
+  filter, raising PHP is a hosting action, not a technical one. Force
+  a fresh check first, as in update-run.md 1.1b: the answer is cached 12 hours.
 - `Error: Update failed: Could not copy file.` / `Could not create
   directory.` — permissions or disk. Run `wp core verify-checksums` before
   deciding whether anything partial landed.
@@ -128,7 +128,59 @@ with `bash -s` and `<<'SH'`, `wp eval '...'` is fine: nothing touches its quotes
   one level of quotes. Send the command as a script on standard input (SKILL.md,
   config format).
 - **"No updates" on a staging copy that is clearly behind** — `wp-config.php` sets
-  `WP_HTTP_BLOCK_EXTERNAL`. The site could not look (update-run.md 1.1).
+  `WP_HTTP_BLOCK_EXTERNAL`. The site could not look (update-run.md 1.1). See the
+  next section.
+
+## A site that blocks the update servers
+
+`WP_HTTP_BLOCK_EXTERNAL` stops WordPress from contacting any server that is not in
+`WP_ACCESSIBLE_HOSTS`. On a staging copy that is a safeguard; leave `wp-config.php`
+as it is. [templates/allow-update-hosts.php](../templates/allow-update-hosts.php)
+opens the update servers for the commands of this skill only. The site, its
+visitors and wp-admin stay blocked.
+
+It is a list for WordPress's own requests, not a firewall. A server on the list can
+redirect to another one, and WP-CLI's own downloads (a pinned core version) never
+followed the block.
+
+1. **Ask first**, for this site: show the file and its list of hosts, and say what
+   those servers get to see from this copy: its address, its plugins with their
+   versions, and the WooCommerce.com account and licence keys it took over from the
+   live site. No yes → stop. This procedure cannot run without an update list; the
+   user can still update the copy outside it, or leave it as it is.
+2. Put it in the workdir, once the workdir passed the location check
+   (update-run.md 0.1). No `WRITTEN` → a file is there already: compare it with the
+   template, and ask.
+
+```bash
+ssh <alias> "umask 077; set -C; cat > <workdir>/allow-update-hosts.php && echo WRITTEN" < templates/allow-update-hosts.php
+```
+
+3. In the site's entry, make it part of the WP-CLI command, with the full path
+   (`~` is not expanded after `=`). `ssh <alias> 'cd <workdir> && pwd'` prints the
+   full path of the workdir; add `/allow-update-hosts.php` to it. Every `wp` in this
+   skill then stands for it:
+   `wp: wp --require=/home/example/private/plugin-updates/allow-update-hosts.php`
+4. Test both directions. Only `200 http_request_not_executed` passes: the update
+   server answers, and WordPress itself refuses another address. Anything else, or no
+   output → stop, undo it (last point below), and tell the user what the test showed.
+
+```bash
+ssh <alias> 'bash -s' <<'SH'
+cd <wproot> && <wp> eval '
+$a = wp_remote_get( "https://api.wordpress.org/core/version-check/1.7/", array( "timeout" => 15 ) );
+$b = wp_remote_get( "https://example.com/", array( "timeout" => 15 ) );
+echo is_wp_error( $a ) ? $a->get_error_message() : wp_remote_retrieve_response_code( $a ), " ", is_wp_error( $b ) ? $b->get_error_code() : "OPEN", "\n";' 2>/dev/null
+SH
+```
+
+- A commercial plugin with its own update server stays blocked. Add that one host to
+  the copy on the server after a yes, or update the plugin by hand. Never add a
+  payment, shipping, email or marketing service.
+- Copying the live site over this one can delete the file. Then every command stops
+  with `Required file ... doesn't exist`: put it back.
+- To undo it: take it out of the site's entry and delete the file from the
+  workdir.
 
 ## Workdir problems
 

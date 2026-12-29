@@ -45,6 +45,29 @@ never overwrite.
 
 ### 0.1 Can you safely begin?
 
+**Where is the workdir?** Before anything else, because the `wp:` command itself can
+load a file from it:
+
+```bash
+case '<workdir>' in *[[:space:]]*|*//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
+ssh <alias> 'bash -s' <<'SH'
+W=<workdir>; P=$W
+while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
+A=$(cd "$P" 2>/dev/null && pwd -P); R=$(cd <wproot> 2>/dev/null && pwd -P); T=$R
+[ -n "$A" ] && [ -n "$R" ] || { echo "LOCATION UNKNOWN"; exit; }
+[ -f "$R/../index.php" ] && T=$(cd "$R/.." && pwd -P)
+case "$A${W#"$P"}" in "$R/_wpeprivate/plugin-updates") echo "LOCATION WPE-PRIVATE";; "$T"|"$T"/*) echo "LOCATION IN SITE";; *) echo "LOCATION OK";; esac
+SH
+```
+
+- `WORKDIR UNSAFE` → stop, and correct the path in the config first (setup.md
+  6b). It can point to a different place in different commands.
+- Only `LOCATION OK`, or on WP Engine `LOCATION WPE-PRIVATE`, passes. Anything
+  else → stop before any other command that uses the workdir: a link leads the
+  records into the website, or the place cannot be determined (setup.md 6b).
+
+Then the site itself:
+
 ```bash
 ssh <alias> "cd <wproot> && wp core version && wp plugin list --format=count && df -h . | tail -1"
 ```
@@ -57,23 +80,9 @@ Stop and report if:
 **Are these this site's records?** Read before you write anything:
 
 ```bash
-case '<workdir>' in *//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
-ssh <alias> 'bash -s' <<'SH'
-W=<workdir>; P=$W
-while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
-A=$(cd "$P" 2>/dev/null && pwd -P); R=$(cd <wproot> 2>/dev/null && pwd -P); T=$R
-[ -n "$A" ] && [ -n "$R" ] || { echo "LOCATION UNKNOWN"; exit; }
-[ -f "$R/../index.php" ] && T=$(cd "$R/.." && pwd -P)
-case "$A${W#"$P"}" in "$R/_wpeprivate/plugin-updates") echo "LOCATION WPE-PRIVATE";; "$T"|"$T"/*) echo "LOCATION IN SITE";; *) echo "LOCATION OK";; esac
-SH
 ssh -o ControlPath=none <alias> "cd <wproot> && echo home=\$(wp option get home 2>/dev/null); echo site=\$(cat <workdir>/site 2>/dev/null); echo lock=\$(cat <workdir>/.lock 2>/dev/null); ls <workdir>/history.jsonl <workdir>/waitlist.json <workdir>/.lock 2>/dev/null"
 ```
 
-- `WORKDIR UNSAFE` → stop, and correct the path in the config first (setup.md
-  6b). It can point to a different place in different commands.
-- Only `LOCATION OK`, or on WP Engine `LOCATION WPE-PRIVATE`, passes. Anything
-  else → stop before any other command that uses the workdir: a link leads the
-  records into the website, or the place cannot be determined (setup.md 6b).
 - `site` empty (set up before this file existed) → confirm with the user that
   the records are this site's. Write it as in setup.md 6e, once the lock below
   is yours.
@@ -327,7 +336,8 @@ updates". The command then puts the old list back: show it to the user, marked a
 old, and stop before the plan. Staging copies often block outside connections
 (`WP_HTTP_BLOCK_EXTERNAL` in `wp-config.php`), usually on purpose, so that a copy
 does not talk to payment or marketing services. Do not lift or bypass that without
-the user's yes to that exact change. The check covers WordPress.org. Commercial
+the user's yes to that exact change: troubleshooting.md, "A site that blocks the
+update servers", opens them for these commands only. The check covers WordPress.org. Commercial
 plugins ask their own servers, and a failure there stays invisible: no offer for
 one of them is no proof that it is up to date.
 
@@ -449,8 +459,26 @@ plan). Otherwise force a fresh check — the `update_core` transient is cached
 like the plugin one:
 
 ```bash
-ssh <alias> "cd <wproot> && wp transient delete update_core 2>/dev/null; wp core check-update --format=csv 2>/dev/null; wp core version --extra 2>/dev/null"
+ssh <alias> 'bash -s' <<'SH'
+cd <wproot> && wp eval '
+$seen = "NOT ASKED";
+add_action( "http_api_debug", function ( $r, $c, $t, $a, $url ) use ( &$seen ) {
+    if ( false === strpos( $url, "/core/version-check/" ) ) { return; }
+    $body = json_decode( wp_remote_retrieve_body( $r ), true );
+    $seen = is_wp_error( $r ) ? "FAILED: " . $r->get_error_code() : "ANSWERED " . wp_remote_retrieve_response_code( $r ) . ( isset( $body["offers"] ) ? "" : " WITHOUT A LIST" );
+}, 10, 5 );
+$start = time();
+wp_version_check( array(), true );
+if ( ( get_site_transient( "update_core" )->last_checked ?? 0 ) < $start ) { $seen .= " BUT NOT SAVED"; }
+echo "core check: $seen\n";' 2>/dev/null
+wp core check-update --format=csv 2>/dev/null
+wp core version --extra 2>/dev/null
+SH
 ```
+
+Only `core check: ANSWERED 200` passes. After anything else the list is an old one:
+say "could not check for a core update", never "no core update", and there is no core
+unit this run.
 
 Empty list ⇒ no core unit this run. Otherwise the **newest** offered version
 is the target (never an intermediate one), and like a plugin target it is
@@ -913,8 +941,10 @@ score core again:
 **Preconditions:**
 
 ```bash
-ssh <alias> "cd <wproot> && wp core check-update --format=csv 2>/dev/null; wp core verify-checksums 2>&1 | tail -20"
+ssh <alias> "cd <wproot> && wp core verify-checksums 2>&1 | tail -20"
 ```
+
+And run the check of 1.1b once more: again only `core check: ANSWERED 200` passes.
 
 All of these must hold, else waitlist as blocked and skip the unit:
 

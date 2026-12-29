@@ -57,7 +57,7 @@ sites:
     logpath: ~/logs/error.log  # PHP error log; omit if none accessible
     workdir: ~/private/plugin-updates   # OUTSIDE the webroot (WP Engine: setup.md step 6)
     maxrisk: 6                 # risk score above this ⇒ waitlist
-    wp: wp                     # WP-CLI command; full path if not in PATH
+    wp: wp                     # WP-CLI command; full path if not in PATH; use it wherever a command says wp
     woocommerce: true          # detected during setup
     multilingual: [nl, en]     # languages, if a translation plugin is active
     core_updates: true         # WordPress core as the last unit of a run (default true)

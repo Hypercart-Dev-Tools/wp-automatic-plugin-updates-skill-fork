@@ -245,7 +245,7 @@ Whatever directory you chose, or were given: check how it is written, where it
 really is, and what is in it, before writing anything.
 
 ```bash
-case '<workdir>' in *//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
+case '<workdir>' in *[[:space:]]*|*//*|*/./*|*/../*|*/.|*/..|*/) echo "WORKDIR UNSAFE";; '~/'?*|/?*) echo "WORKDIR OK";; *) echo "WORKDIR UNSAFE";; esac
 ssh <alias> 'bash -s' <<'SH'
 W=<workdir>; P=$W
 while [ ! -e "$P" ] && [ ! -L "$P" ]; do P=$(dirname "$P"); done
@@ -258,7 +258,7 @@ ssh <alias> "echo site=\$(cat <workdir>/site 2>/dev/null); ls -lA <workdir> 2>/d
 ```
 
 `WORKDIR UNSAFE` → stop and write the path out first: from `~/` or `/`, with
-no `//`, `.`, `..` or slash at the end. A relative path means one place at
+no space, `//`, `.`, `..` or slash at the end. A relative path means one place at
 login and another one after `cd <wproot>`. Save it in the config in that form.
 
 The second command follows links, also in the folders above, and compares the

@@ -152,6 +152,12 @@ can also copy the password from the portal into that file without showing it. Ev
 updates the site makes their own file. Only the usual browser prompt is
 supported ("basic authentication"), not a login page of another service.
 
+Many staging copies also block all outside connections, so that they do not talk to
+payment or marketing services. WordPress then cannot find or download updates. After
+your yes, one small file opens only the update servers, and only for the agent's own
+commands: [templates/allow-update-hosts.php](templates/allow-update-hosts.php). The
+website itself stays blocked.
+
 ## What this fork adds
 
 This part is only for sites that opt in, with a `github` block in the site's
