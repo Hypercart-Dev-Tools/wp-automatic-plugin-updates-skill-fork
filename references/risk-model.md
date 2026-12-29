@@ -91,14 +91,14 @@ ssh <alias> "cd <wproot>/wp-content && grep -rl '<plugin_prefix>' plugins/ theme
 
 A second, simpler label for the campaign issue: can this update be noticed in the
 checkout? It adds no points and replaces no factor. It tells the person who tests
-where to look.
+where to look. The first row that fits counts.
 
 | Impact | When |
 |---|---|
-| **direct** | the plugin is on the critical path (any of the seven categories above); also the active theme and WordPress core |
-| **indirect** | not on the critical path, but its code, scripts or styles run on every public page, so on the checkout too |
-| **none** | admin area only, only on pages without a cart or checkout, or inactive |
-| **unknown** | could not be read |
+| **none** | inactive, whatever it does; or active, but in the admin area only or only on pages without a cart or checkout; or the site has no checkout |
+| **direct** | active and on the critical path (any of the seven categories above); also the active theme and WordPress core |
+| **indirect** | active, not on the critical path, but its code, scripts or styles run on every public page, so on the checkout too |
+| **unknown** | could not be established |
 
 Read the installed copy, nothing is changed:
 
@@ -106,13 +106,14 @@ Read the installed copy, nothing is changed:
 ssh <alias> "cd <wproot>/wp-content/plugins/<slug> && grep -rnE 'wp_enqueue_scripts|wp_head|wp_body_open|wp_footer|template_redirect|parse_request|the_content|is_checkout|is_cart|woocommerce_' . --include='*.php' | cut -c1-200 | head -40"
 ```
 
-A hit is a place to read, not a verdict: code that only runs in the admin area, or
-only when another plugin is there, does not count. No hits is not enough for
-"none" either: when the description does not settle it, use "indirect". An error, or
-no such folder → "unknown".
+This is a preview, cut off at 40 lines. A hit is a place to read, not a verdict: code
+for the admin area does not count, and code for another plugin counts only when that
+plugin is active here. Before "none", the description and the code itself must both
+say so; no hits alone is not enough. An error, no such folder (a single-file
+plugin: read that file), or not sure → "unknown".
 
-**Plugins that run code people stored in them** (snippets, tag managers, custom
-scripts) are at least "indirect". Look at what they run: one snippet for the
+**Active plugins that run code people stored in them** (snippets, tag managers,
+custom scripts) are at least "indirect". Look at what they run: one snippet for the
 checkout makes it "direct". When the changelog says blocked or skipped snippets run
 again, list those before the update.
 

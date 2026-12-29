@@ -341,31 +341,32 @@ there is no table yet:
 Security: critical, fix available. Checkout: indirect. Decision: update first; a person opens the cart and the checkout before the next batch.
 
 **Batch 2** (example-gateway): proposed. Starts after batch 1 is tested.
-Security: none listed. Checkout: direct. Decision: not urgent; update when a person can test the full checkout right after.
+Security: nothing high, critical or exploited. Checkout: direct. Decision: no confirmed security gain; update when a person can test the checkout right after.
 ```
 
-**The decision line** puts the security gain next to the checkout risk. Take the
-worst value in the batch for each, from the columns of the priority plan
-(priority-plan.md step 4), or from the run's own research when there is no plan:
+**The decision line** puts the security gain next to the checkout risk. During a run
+it uses what this run verified today, otherwise the columns of the refreshed plan
+(priority-plan.md step 4). A batch has a *confirmed fix* when at least one of its
+updates is confirmed to fix a known exploited, critical or high flaw.
 
-| Security | Checkout | Decision |
+| Batch | Highest checkout impact | Decision |
 |---|---|---|
-| known exploited, critical or high, and the offered version fixes it | direct | update first; a person tests the full checkout before the next batch |
-| the same | indirect | update first; a person opens the cart and the checkout before the next batch |
-| the same | none | update first; a person checks the site before the next batch |
-| anything else | direct | not urgent; update when a person can test the full checkout right after |
-| anything else | indirect or none | normal order |
+| confirmed fix | direct or unknown | update first; a person tests the checkout before the next batch |
+| confirmed fix | indirect | update first; a person opens the cart and the checkout before the next batch |
+| confirmed fix | none | update first; a person checks the site before the next batch |
+| no confirmed fix | direct or unknown | no confirmed security gain; update when a person can test the checkout right after |
+| no confirmed fix | indirect or none | normal order |
 
-- An `unknown` checkout impact is treated as direct. Security that was not
-  checked is written as "not checked", never as "none listed".
-- No confirmed fix → say so ("high, no confirmed fix"). The update is then not a
-  reason to hurry.
-- When one component makes the whole batch look risky, propose moving it to a
-  batch of its own.
-- "Update first" is about the order. It approves nothing and skips no gate. When
-  the user decides differently, write their decision instead. A refresh renews the
-  security and checkout words and keeps a decision the user made; when the new facts
-  no longer fit it, show that to them.
+- "Security:" names the worst flaw the batch fixes. Then, when there are any, and by
+  name: "no confirmed fix: example-map" and "not checked: example-cache". A flaw
+  without a fix still needs a person's decision; this update does not solve it.
+- "Tests the checkout": a product in the cart, then address, shipping and payment
+  options, without placing an order. A site without a checkout: `none` everywhere.
+- One component makes the whole batch look risky → propose a batch of its own.
+- "Update first" is about the order, within update-run.md 1.4: core stays last. It
+  approves nothing and skips no gate. When the user decides differently, write their
+  decision instead, and keep it at a refresh; when new facts no longer fit it, show
+  them.
 
 The states are *proposed*, *approved*, *updated*, *tested*. "Tested" is written
 only when a person said so, with the name and date they want there.

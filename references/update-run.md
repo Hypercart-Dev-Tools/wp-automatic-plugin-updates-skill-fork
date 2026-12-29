@@ -622,7 +622,7 @@ with its own. Every score is presented as its list of counted factors.
   nothing else. Full precedence: core last → linked groups stay whole →
   "compatibility with X" before X → then, among the remaining units, one
   whose update fixes a critical or known-exploited advisory first → then
-  units whose update fixes a High advisory, or that a site issue requests → and
+  units whose update is confirmed to fix a High advisory, or that a site issue requests → and
   only then low risk before high. So a higher-risk critical fix goes ahead of a lower-risk routine update. Urgency lifts no risk exclusion and no hard
   rule; a critical advisory on a unit you may not update is a human
   trade-off (risk-model.md), shown in the plan.

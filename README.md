@@ -123,8 +123,8 @@ did, what is left for a person, what someone has asked to be updated, what is
 on hold, and — if you also connect a vulnerability-monitoring account — which
 installed plugins, themes or core carry a critical, known-exploited or
 high-severity vulnerability (including ones with no update offered). Next to each
-flaw it shows whether the update can touch the checkout, and each batch gets one
-sentence that weighs the two. Your team's issues are the record of requests and holds; the
+component's worst flaw it shows whether the update can touch the checkout, and each
+batch gets one sentence that weighs the two. Your team's issues are the record of requests and holds; the
 server keeps the record of what was done. The plan makes no change to
 WordPress — it writes that one issue and its comments, and notes in your
 local site config who you approved to read it — so it is the one part you
@@ -200,7 +200,8 @@ second, separate setting. For a site that has opted in, this fork adds:
   WordPress core. It runs with each plan refresh and
   again at the start of each update run. Among the updates that
   are free to move, one that fixes a critical or known-exploited finding
-  goes first, then high-severity findings and requested updates, then routine ones. The existing
+  goes first, then those that fix a high-severity finding or were requested, then
+  routine ones. The existing
   rules still come first: core is last, plugins that belong together move
   together, and an update that is held or still blocked on the waitlist stays
   out. Every update still
